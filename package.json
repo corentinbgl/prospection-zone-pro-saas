@@ -1,0 +1,46 @@
+{
+  "name": "prospection-zone-pro-saas",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": "^24.22.3",
+    "npm": "^11.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently --kill-others --names backend,frontend \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "npm run dev -w @prospection/backend",
+    "dev:frontend": "npm run dev -w @prospection/frontend",
+    "build": "npm run build -w @prospection/shared && npm run build -w @prospection/backend && npm run build -w @prospection/frontend",
+    "typecheck": "npm run typecheck --workspaces && tsc -p tsconfig.json",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "npm run test -w @prospection/backend",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm test && npm run build",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "npm run migration:run -w @prospection/backend",
+    "db:migrations": "npm run migration:show -w @prospection/backend",
+    "db:revert": "npm run migration:revert -w @prospection/backend",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@playwright/test": "^1.56.0",
+    "@types/node": "^24.0.0",
+    "angular-eslint": "^22.0.0",
+    "concurrently": "^9.0.0",
+    "eslint": "^10.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.0.0"
+  },
+  "overrides": {
+    "glob": "^14.0.2",
+    "minimatch": "^11.0.5"
+  }
+}

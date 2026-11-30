@@ -1,0 +1,29 @@
+<header class="site-header">
+  <span>Prospection Zone Pro</span>
+</header>
+
+<main>
+  <h1>État de la connexion</h1>
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-title>API de prospection</mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <p class="status" role="status" [attr.data-state]="connection()">
+        <span class="indicator" aria-hidden="true"></span>
+        @switch (connection()) { @case ('loading') { Vérification en cours… } @case ('connected') {
+        API connectée à PostgreSQL. } @case ('database-down') { API accessible, PostgreSQL
+        indisponible. } @case ('unreachable') { Impossible de joindre l’API. } }
+      </p>
+    </mat-card-content>
+    <mat-card-actions>
+      <button
+        matButton="outlined"
+        [disabled]="connection() === 'loading'"
+        (click)="checkConnection()"
+      >
+        Vérifier la connexion
+      </button>
+    </mat-card-actions>
+  </mat-card>
+</main>

@@ -1,0 +1,4 @@
+name: prospection-zone-pro-saas
+include:
+  - path: infra/docker/compose.yml
+    project_directory: .
