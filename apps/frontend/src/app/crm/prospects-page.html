@@ -1,0 +1,353 @@
+<header class="page-header">
+  <div>
+    <h1>Mes prospects</h1>
+    <p>Portefeuille commercial de l’organisation active.</p>
+  </div>
+  <div class="crm-actions">
+    <a class="button secondary" routerLink="/app/listes">Consulter mes listes</a>
+    @if (api.canEdit()) {
+    <a class="button secondary" routerLink="/app/phoning">Commencer le phoning</a>
+    } @if(api.canManage()){
+    <a class="button secondary" routerLink="/app/listes" [queryParams]="{ nouvelle: 1 }"
+      >Créer une liste</a
+    >
+    <a class="button primary" routerLink="/app/import">Importer un fichier</a>}
+  </div>
+</header>
+@if(overview();as data){
+<dl class="crm-metrics">
+  <div>
+    <dt>Prospects actifs</dt>
+    <dd>{{data.active}}</dd>
+  </div>
+  <div>
+    <dt>À contacter</dt>
+    <dd>{{data.toContact}}</dd>
+  </div>
+  <div>
+    <dt>Relances en retard</dt>
+    <dd>{{data.overdue}}</dd>
+  </div>
+  <div>
+    <dt>Rendez-vous aujourd’hui</dt>
+    <dd>{{data.appointmentsToday}}</dd>
+  </div>
+  <div>
+    <dt>Clients gagnés</dt>
+    <dd>{{data.won}}</dd>
+  </div>
+</dl>
+} @if(issue()){
+<p role="alert" class="crm-error">{{issue()}}</p>
+} @if(info()){
+<p role="status" class="crm-info">{{info()}}</p>
+}
+<section class="surface crm-panel">
+  <div class="crm-actions">
+    <button
+      type="button"
+      class="button secondary"
+      [attr.aria-pressed]="mode==='table'"
+      (click)="view('table')"
+    >
+      Tableau</button
+    ><button
+      type="button"
+      class="button secondary"
+      [attr.aria-pressed]="mode==='pipeline'"
+      (click)="view('pipeline')"
+    >
+      Pipeline Kanban
+    </button>
+  </div>
+  <form (ngSubmit)="apply()">
+    <div class="crm-fields">
+      <label
+        >Rechercher un prospect<input name="q" [(ngModel)]="filters['q']" type="search"
+      /></label>
+      @if(mode==='table'){<label
+        >Statut<select name="status" [(ngModel)]="filters['status']">
+          <option value="">Tous</option>
+          @for(s of reference()?.prospectLabels | keyvalue;track s.key){
+          <option [value]="s.key">{{s.value}}</option>
+          }
+        </select></label
+      >}
+      <label
+        >Liste<select name="list" [(ngModel)]="filters['listId']">
+          <option value="">Toutes</option>
+          @for(list of lists();track list.id){
+          <option [value]="list.id">{{list.name}}</option>
+          }
+        </select></label
+      >
+      <label
+        >Priorité<select name="priority" [(ngModel)]="filters['priority']">
+          <option value="">Toutes</option>
+          @for(p of priorityKeys;track p){
+          <option [value]="p">{{priorities[p]}}</option>
+          }
+        </select></label
+      >
+    </div>
+    <details class="crm-details">
+      <summary>Autres filtres</summary>
+      <div class="crm-fields">
+        <label>Commune<input name="town" [(ngModel)]="filters['town']" /></label
+        ><label>Code NAF<input name="naf" [(ngModel)]="filters['naf']" /></label>
+        <label
+          >Effectif<select name="workforce" [(ngModel)]="filters['workforce']">
+            <option value="">Tous</option>
+            <option value="0-19">0 à 19</option>
+            <option value="unknown">Inconnu</option>
+            <option value="00">0</option>
+            <option value="01">1 à 2</option>
+            <option value="02">3 à 5</option>
+            <option value="03">6 à 9</option>
+            <option value="11">10 à 19</option>
+            <option value="12">20 à 49</option>
+          </select></label
+        >
+        <label
+          >Ajout depuis<input type="date" name="added" [(ngModel)]="filters['addedFrom']" /></label
+        ><label
+          >Dernier contact depuis<input
+            type="date"
+            name="last"
+            [(ngModel)]="filters['lastFrom']" /></label
+        ><label
+          >Prochaine action jusqu’au<input
+            type="date"
+            name="next"
+            [(ngModel)]="filters['nextUntil']"
+        /></label>
+        @for(f of [['hasContact','Contact disponible'],['hasAppointment','Rendez-vous
+        planifié'],['hasReminder','Relance ouverte'],['archived','Archivé']];track f[0]){
+        <label
+          >{{f[1]}}<select [name]="f[0]" [(ngModel)]="filters[f[0]]">
+            <option value="">Par défaut</option>
+            <option value="true">Oui</option>
+            <option value="false">Non</option>
+          </select></label
+        >
+        }
+        <label
+          >Trier par<select name="sort" [(ngModel)]="filters['sort']">
+            <option value="added">Date d’ajout</option>
+            <option value="name">Nom</option>
+            <option value="last">Dernier contact</option>
+            <option value="next">Prochaine action</option>
+            <option value="priority">Priorité</option>
+          </select></label
+        >
+        <label
+          >Ordre<select name="direction" [(ngModel)]="filters['direction']">
+            <option value="desc">Décroissant</option>
+            <option value="asc">Croissant</option>
+          </select></label
+        >
+      </div>
+    </details>
+    <button class="button primary" type="submit" [disabled]="pending()">
+      Appliquer les filtres
+    </button>
+  </form>
+</section>
+@if(reference();as ref){ @if(mode==='pipeline'){
+<div cdkDropListGroup class="crm-pipeline" aria-label="Pipeline commercial">
+  @for(status of ref.pipeline;track status){
+  <section
+    class="crm-column"
+    cdkDropList
+    [cdkDropListData]="columns()[status]?.rows ?? []"
+    (cdkDropListDropped)="stage($event,status)"
+  >
+    <h2>{{ref.prospectLabels[status]}} <small>({{columns()[status]?.total??0}})</small></h2>
+    @for(row of columns()[status]?.rows;track row.id){
+    <article
+      class="crm-card"
+      cdkDrag
+      [cdkDragData]="row"
+      [cdkDragDisabled]="!api.canEdit() || pending()"
+    >
+      <a [routerLink]="['/app/prospects',row.id]">{{row.name??row.siret}}</a>
+      @if(api.canEdit()){<label
+        >Déplacer vers<select
+          [ngModel]="status"
+          (ngModelChange)="move(row,$event)"
+          [disabled]="pending()"
+        >
+          @for(target of ref.pipeline;track target){
+          <option [value]="target">{{ref.prospectLabels[target]}}</option>
+          }
+        </select></label
+      >}
+    </article>
+    } @if(columns()[status];as column){@if(column.rows.length < column.total){<button
+      class="button secondary"
+      type="button"
+      (click)="more(status)"
+      [disabled]="pending()"
+    >
+      Afficher la suite</button
+    >}}
+  </section>
+  }
+</div>
+} @else if(result();as data) {
+<section class="surface crm-panel">
+  <h2>{{data.total}} prospects</h2>
+  @if(api.canEdit()){
+  <div class="crm-actions">
+    <span>{{selected().length}} sélectionnés</span>
+    @if (selected().length && billing.permits('ROUTES')) {
+    <a class="button secondary" routerLink="/app/tournees" [queryParams]="{prospect:selected()}"
+      >Créer une tournée</a
+    >
+    }
+    <label
+      >Statut groupé<select [(ngModel)]="targetStatus">
+        @for(s of ref.prospectLabels | keyvalue;track s.key){@if(s.key!=='DO_NOT_CONTACT'){
+        <option [value]="s.key">{{s.value}}</option>
+        }}
+      </select></label
+    >
+    <button
+      class="button secondary"
+      [disabled]="!selected().length||pending()"
+      (click)="bulk('STATUS')"
+    >
+      Changer le statut
+    </button>
+    <label
+      >Liste cible<select [(ngModel)]="listId">
+        <option value="">Choisir</option>
+        @for(list of lists();track list.id){
+        <option [value]="list.id">{{list.name}}</option>
+        }
+      </select></label
+    >
+    <button
+      class="button secondary"
+      [disabled]="!selected().length||!listId||pending()"
+      (click)="bulk('ADD')"
+    >
+      Ajouter à la liste
+    </button>
+    <button
+      class="button secondary"
+      [disabled]="!selected().length||!listId||pending()"
+      (click)="bulk('REMOVE')"
+    >
+      Retirer de la liste
+    </button>
+    <button
+      class="button secondary"
+      [disabled]="!selected().length||pending()"
+      (click)="bulk('ARCHIVE')"
+    >
+      Archiver
+    </button>
+    <button class="button primary" [disabled]="!selected().length||pending()" (click)="phone()">
+      Préparer le phoning
+    </button>
+  </div>
+  } @if(api.canManage()){
+  <details class="crm-details">
+    <summary>Exporter le portefeuille ou la sélection</summary>
+    <div class="crm-actions">
+      <label class="check"><input type="checkbox" [(ngModel)]="advanced" /> Colonnes CRM</label
+      ><label class="check"
+        ><input type="checkbox" [(ngModel)]="includeNotes" /> Inclure les notes privées</label
+      ><button class="button secondary" [disabled]="pending()" (click)="export('xlsx')">
+        Excel</button
+      ><button class="button secondary" [disabled]="pending()" (click)="export('csv')">CSV</button>
+    </div>
+  </details>
+  }
+  <div class="crm-table" tabindex="0" role="region" aria-label="Tableau des prospects">
+    <table>
+      <thead>
+        <tr>
+          @if(api.canEdit()){
+          <th>
+            <label
+              ><input
+                type="checkbox"
+                #pageCheck
+                (change)="togglePage(pageCheck.checked)"
+                aria-label="Sélectionner la page"
+            /></label>
+          </th>
+          }
+          <th>Établissement</th>
+          <th>Statut</th>
+          <th>Priorité</th>
+          <th>Listes</th>
+          <th>Dernier contact</th>
+          <th>Prochaine action</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for(row of data.rows;track row.id){
+        <tr>
+          @if(api.canEdit()){
+          <td>
+            <input
+              #select
+              type="checkbox"
+              [checked]="selected().includes(row.id)"
+              (change)="toggle(row.id,select.checked)"
+              [attr.aria-label]="'Sélectionner '+(row.name??row.siret)"
+            />
+          </td>
+          }
+          <td>
+            <a [routerLink]="['/app/prospects',row.id]">{{row.name??row.siret}}</a><br /><small
+              >{{row.town}}</small
+            >
+          </td>
+          <td>
+            <span class="crm-status" [attr.data-status]="row.status"
+              >{{ref.prospectLabels[row.status]}}</span
+            >
+          </td>
+          <td>{{priorities[row.priority]}}</td>
+          <td>
+            @for(list of row.lists;track list.id){
+            <div>{{list.name}}</div>
+            }
+          </td>
+          <td>{{(row.lastContact | date:'short')??'–'}}</td>
+          <td>
+            {{(row.nextAction | date:'short')??'–'}}
+            @if(api.canEdit()&&row.publicAvailable&&row.status!=='DO_NOT_CONTACT'&&row.status!=='ARCHIVED'){<a
+              class="crm-action-link"
+              routerLink="/app/calendrier"
+              [queryParams]="{prospect:row.id}"
+              >Prendre rendez-vous</a
+            >}
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="crm-actions">
+    <button
+      class="button secondary"
+      (click)="goto(data.page-1)"
+      [disabled]="pending()||data.page<=1"
+    >
+      Précédente</button
+    ><span>Page {{data.page}}</span
+    ><button
+      class="button secondary"
+      (click)="goto(data.page+1)"
+      [disabled]="pending()||data.page*data.size>=data.total"
+    >
+      Suivante
+    </button>
+  </div>
+</section>
+} }

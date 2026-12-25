@@ -1,0 +1,9 @@
+# Calendrier et relances
+
+Le calendrier est implémenté en Angular, avec des vues journée, semaine, mois et liste. Les rendez-vous, visites et tâches ont des styles distincts. Les formulaires sont utilisables depuis le calendrier, le phoning et la fiche prospect. La durée proposée par le serveur vaut 30 minutes et se configure avec `CRM_APPOINTMENT_MINUTES`. Une durée de 24 heures au maximum est autorisée. En cas de chevauchement pour le même responsable, le serveur demande une confirmation explicite. La réalisation, l’annulation ou le rendez-vous non honoré sont historisés.
+
+Les formulaires interprètent les heures selon le fuseau du navigateur puis transmettent des dates ISO avec décalage explicite ou UTC. PostgreSQL stocke les échéances en `timestamptz`. Le formulaire rejette une heure locale inexistante au changement saisonnier. Lors d’une heure répétée, la conversion du navigateur choisit la première occurrence. L’API accepte un décalage explicite pour distinguer les deux occurrences. Les indicateurs journaliers et hebdomadaires du tableau de bord utilisent Europe/Paris et le lundi comme début de semaine.
+
+Les relances sont classées en retard, aujourd’hui, demain, cette semaine, à venir et terminées. Une échéance dépassée reste ouverte jusqu’à une action humaine. Une tâche interne peut exister sans prospect. Une relance par téléphone ou email vérifie le canal et exige un prospect. Les liens vers un prospect donnent accès aux coordonnées autorisées.
+
+Le serveur vérifie toutes les minutes les rendez-vous à venir et les relances proches ou en retard. Une clé unique lie l’organisation, le destinataire, la ressource, l’occurrence et le type d’alerte. Les alertes proches et en retard correspondent à deux événements distincts. La cloche affiche les 50 dernières publications, décompte les notifications à lire et propose le marquage individuel ou global pour les rôles d’écriture. Les liens conduisent aux ressources dans l’organisation active.

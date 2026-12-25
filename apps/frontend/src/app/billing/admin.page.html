@@ -1,0 +1,398 @@
+<main class="workspace-page" id="contenu">
+  <header class="page-header">
+    <div>
+      <h1>{{title}}</h1>
+      <p>Administration · <strong>Mode TEST</strong></p>
+    </div>
+  </header>
+  @if(issue()){
+  <p role="alert" class="billing-error">{{issue()}}</p>
+  } @if(message()){
+  <p role="status">{{message()}}</p>
+  } @if(section==='dashboard'){
+  <p>Accès administrateur vérifié</p>
+  @if(stats();as data){
+  <dl class="billing-metrics">
+    @for(item of summaryCards();track item.label){
+    <div>
+      <dt>{{item.label}}</dt>
+      <dd>{{item.value}}</dd>
+    </div>
+    }
+  </dl>
+  <section class="surface billing-card">
+    <h2>Répartition par formule</h2>
+    @for(item of data.distribution;track item.code){
+    <p>{{item.name}} · {{item.total}}</p>
+    }
+  </section>
+  <section class="surface billing-card">
+    <h2>Consommation sur 30 jours</h2>
+    @for(item of data.usage;track item.code){
+    <p>{{quotas[item.code]}} · {{item.total}}</p>
+    }@empty{
+    <p>Aucune consommation enregistrée.</p>
+    }
+  </section>
+  } } @else {
+  @if(section==='users'||section==='organizations'||section==='subscriptions'||section==='payments'||section==='usage'||section==='logs'){
+  <form class="surface billing-card" (ngSubmit)="load()">
+    <label class="billing-field">Rechercher<input name="q" type="search" [(ngModel)]="q" /></label>
+    @if(section==='organizations'||section==='subscriptions'){
+    <label class="billing-field"
+      >Offre<select name="plan" [(ngModel)]="plan">
+        <option value="">Toutes</option>
+        @for(code of codes;track code){
+        <option [value]="code">{{code}}</option>
+        }
+      </select></label
+    >
+    } @if(section==='users'||section==='subscriptions'){
+    <label class="billing-field"
+      >Statut<select name="status" [(ngModel)]="status">
+        <option value="">Tous</option>
+        @for(key of
+        (section==='users'?['ACTIVE','INACTIVE']:['FREE','ACTIVE','PAST_DUE','TRIAL','EXPIRED','CANCEL_SCHEDULED']);track
+        key){
+        <option [value]="key">{{statuses[key]}}</option>
+        }
+      </select></label
+    >
+    }
+    <button class="button secondary" [disabled]="busy()">Rechercher</button>
+  </form>
+  } @if(mode();as action){
+  <form class="surface billing-card" (ngSubmit)="save()">
+    <h2>
+      {{action==='offer'?'Attribuer un accès offert':action==='credit'?'Ajouter des
+      crédits':action==='revoke'?'Révoquer un accès':'Modifier le statut'}}
+    </h2>
+    <p>{{selected()?.name}}</p>
+    @if(action==='offer'){
+    <label class="billing-field"
+      >Formule offerte<select name="offer" [(ngModel)]="giftPlan">
+        <option value="STARTER">Starter</option>
+        <option value="PRO">Pro</option>
+        <option value="BUSINESS">Business</option>
+      </select></label
+    >
+    <label class="billing-field"
+      >Début (facultatif)<input name="start" type="datetime-local" [(ngModel)]="startDate"
+    /></label>
+    <label
+      ><input name="indefinite" type="checkbox" [(ngModel)]="indefinite" /> Accès sans
+      expiration</label
+    >
+    } @if(action==='credit'){
+    <label class="billing-field"
+      >Quota<select name="code" [(ngModel)]="creditCode">
+        @for(key of quotaKeys;track key){
+        <option [value]="key">{{quotas[key]}}</option>
+        }
+      </select></label
+    >
+    <label class="billing-field"
+      >Crédits supplémentaires<input
+        name="credits"
+        type="number"
+        min="1"
+        max="100000"
+        [(ngModel)]="creditAmount"
+        required
+    /></label>
+    } @if(action==='credit'||(action==='offer'&&!indefinite)){
+    <label class="billing-field"
+      >Expiration<input name="expiration" type="datetime-local" [(ngModel)]="expiry" required
+    /></label>
+    }
+    <label class="billing-field"
+      >Motif<textarea
+        name="reason"
+        [(ngModel)]="reason"
+        required
+        minlength="2"
+        maxlength="500"
+      ></textarea>
+    </label>
+    <div class="billing-actions">
+      <button class="button primary" [disabled]="busy() || reason.trim().length < 2">
+        Enregistrer
+      </button>
+      <button class="button secondary" type="button" (click)="close()">Annuler</button>
+    </div>
+  </form>
+  } @if(edit();as editor){
+  <form class="surface billing-card" (ngSubmit)="publish()">
+    <h2>Publier une version de {{editor.name}}</h2>
+    <div class="billing-quota-grid">
+      <label class="billing-field"
+        >Nom<input name="name" [(ngModel)]="editor.name" required maxlength="100"
+      /></label>
+      <label class="billing-field"
+        >Description<input
+          name="description"
+          [(ngModel)]="editor.description"
+          required
+          maxlength="500"
+      /></label>
+      <label class="billing-field"
+        >Ordre<input name="order" type="number" [(ngModel)]="editor.order" min="0" required
+      /></label>
+      <label class="billing-field"
+        >Tarif mensuel HT en centimes<input
+          name="monthly"
+          type="number"
+          [(ngModel)]="editor.monthly"
+          min="0"
+          required
+      /></label>
+      @if(editor.code!=='DECOUVERTE'){<label class="billing-field"
+        >Tarif annuel HT en centimes<input
+          name="yearly"
+          type="number"
+          [(ngModel)]="editor.yearly"
+          min="1"
+          required /></label
+      >}
+    </div>
+    <label><input type="checkbox" name="active" [(ngModel)]="editor.active" /> Offre active</label>
+    <label><input type="checkbox" name="public" [(ngModel)]="editor.public" /> Offre visible</label>
+    <details open>
+      <summary>Quotas</summary>
+      <div class="billing-quota-grid">
+        @for(code of quotaKeys;track code){<label class="billing-field"
+          >{{quotas[code]}}<input
+            type="number"
+            min="0"
+            [name]="code"
+            [(ngModel)]="editor.limits[code]" /></label
+        >}
+      </div>
+    </details>
+    <details>
+      <summary>Fonctionnalités</summary>
+      <div class="billing-quota-grid">
+        @for(item of catalog()?.modules ?? [];track item.code){
+        <label
+          ><input
+            #check
+            type="checkbox"
+            [checked]="editor.features.includes(item.code)"
+            (change)="toggleFeature(item.code,check.checked)"
+          />
+          {{item.label}}</label
+        >
+        }
+      </div>
+    </details>
+    <label class="billing-field"
+      >Motif<textarea
+        name="planReason"
+        [(ngModel)]="editor.reason"
+        required
+        minlength="2"
+        maxlength="500"
+      ></textarea>
+    </label>
+    <div class="billing-actions">
+      <button class="button primary" [disabled]="busy()">Publier cette version</button>
+      <button class="button secondary" type="button" (click)="close()">Annuler</button>
+    </div>
+  </form>
+  } @if(section==='promotions'){
+  <form class="surface billing-card" (ngSubmit)="createPromo()">
+    <h2>Préparer une promotion</h2>
+    <button type="button" class="button secondary" (click)="founder()">Préremplir Fondateur</button>
+    <div class="billing-quota-grid">
+      <label class="billing-field"
+        >Code<input name="code" [(ngModel)]="promotion.code" maxlength="40" required
+      /></label>
+      <label class="billing-field"
+        >Offre<select name="plan" [(ngModel)]="promotion.plan">
+          @for(code of codes;track code){
+          <option [value]="code">{{code}}</option>
+          }
+        </select></label
+      >
+      <label class="billing-field"
+        >Réduction en centimes<input
+          name="discount"
+          type="number"
+          [(ngModel)]="promotion.discount"
+          min="1"
+          required
+      /></label>
+      <label class="billing-field"
+        >Durée en mois<input
+          name="months"
+          type="number"
+          [(ngModel)]="promotion.months"
+          min="1"
+          max="24"
+          required
+      /></label>
+      <label class="billing-field"
+        >Utilisations maximales<input
+          name="uses"
+          type="number"
+          [(ngModel)]="promotion.maxUses"
+          min="1"
+          required
+      /></label>
+      <label class="billing-field"
+        >Expiration (facultative)<input
+          name="expires"
+          type="datetime-local"
+          [(ngModel)]="promotion.expiresAt"
+      /></label>
+    </div>
+    <label class="billing-field"
+      >Motif<textarea
+        name="reason"
+        [(ngModel)]="promotion.reason"
+        required
+        minlength="2"
+        maxlength="500"
+      ></textarea>
+    </label>
+    <button class="button primary" [disabled]="busy()">Créer le brouillon</button>
+  </form>
+  <label class="billing-field"
+    >Motif d’activation ou désactivation<input [(ngModel)]="reason" maxlength="500"
+  /></label>
+  } @if(page();as data) { @for(row of data.rows; track $index) {
+  <article class="surface billing-card">
+    @switch(section) { @case('users'){
+    <h2>{{row.name}}</h2>
+    <p>{{row.email}} · {{row.role}} · {{statuses[row.status ?? '']}}</p>
+    <p>
+      Inscription {{row.createdAt | date:'mediumDate'}} @if(row.lastLoginAt){ · Dernière connexion
+      {{row.lastLoginAt | date:'short'}} }
+    </p>
+    <p>{{row.organizations || 'Aucune organisation'}}</p>
+    <button type="button" class="button secondary" (click)="open(row,'status')">
+      {{row.status==='ACTIVE'?'Suspendre':'Réactiver'}}
+    </button>
+    } @case('plans'){
+    <h2>{{row.name}} · Version {{row.version}}</h2>
+    <p>{{row.description}}</p>
+    <p>
+      {{row.active?'Active':'Désactivée'}} · {{row.public?'Visible':'Privée'}} · Ordre {{row.order}}
+    </p>
+    <p>
+      @for(price of row.prices;track price.interval){<span
+        >{{amount(price.amount)}} HT / {{price.interval==='MONTH'?'mois':'an'}} · </span
+      >}
+    </p>
+    <button class="button secondary" type="button" (click)="editPlan(row)">Modifier l’offre</button>
+    } @case('payments'){
+    <h2>{{row.name}} · {{row.number || 'Facture'}}</h2>
+    <p>
+      {{amount(row.amount ?? 0)}} · {{statuses[row.status ?? ''] || row.status}} · {{row.issuedAt |
+      date:'mediumDate'}}
+    </p>
+    <p>Encaissé {{amount(row.paid ?? 0)}} · Remboursé {{amount(row.refunded ?? 0)}}</p>
+    } @case('promotions'){
+    <h2>{{row.code}} · {{row.plan}}</h2>
+    <p>
+      {{amount(row.discount ?? 0)}} de réduction · {{row.months}} mois · {{row.used}} /
+      {{row.maxUses}} utilisations
+    </p>
+    <div class="billing-actions">
+      <button class="button secondary" type="button" (click)="togglePromo(row)" [disabled]="busy()">
+        {{row.active?'Désactiver':'Activer'}}
+      </button>
+      @if(row.active && !row.linked && data.stripeConfigured){<button
+        class="button secondary"
+        type="button"
+        (click)="syncPromo(row)"
+        [disabled]="busy()"
+      >
+        Synchroniser avec Stripe</button
+      >}
+    </div>
+    } @case('usage'){
+    <h2>{{row.name}}</h2>
+    <p>
+      {{row.code}} · {{row.total}} · {{row.startsAt | date:'mediumDate'}} @if(row.endsAt){ au
+      {{row.endsAt | date:'mediumDate'}} }
+    </p>
+    } @case('logs'){
+    <h2>{{row.action}}</h2>
+    <p>{{row.actor}} · {{row.name}} · {{row.createdAt | date:'short'}}</p>
+    @if(row.target){
+    <details>
+      <summary>Référence</summary>
+      {{row.target}}
+    </details>
+    } } @case('configuration'){
+    <h2>Stripe</h2>
+    <p>
+      {{data.stripeConfigured?'Configuré en test':'Configuration de test absente'}} · API
+      {{data.apiVersion}}
+    </p>
+    <p>
+      {{row.stripePrices}} tarifs synchronisés · {{row.failedEvents}} événements en attente de
+      reprise
+    </p>
+    } @default {
+    <h2>{{row.name}}</h2>
+    <p>
+      {{row.plan}} · {{statuses[row.status ?? ''] || row.status}} · {{row.members}} membre(s) ·
+      {{row.usage}} prospects acquis sur le mois
+    </p>
+    <p>Propriétaire {{row.owner || '—'}} · Création {{row.createdAt | date:'mediumDate'}}</p>
+    @if(row.periodEnd){
+    <p>Échéance {{row.periodEnd | date:'mediumDate'}}</p>
+    } @if(row.syncedAt){
+    <p>Synchronisé le {{row.syncedAt | date:'short'}}</p>
+    }
+    <div class="billing-actions">
+      <button type="button" class="button secondary" (click)="open(row,'offer')">
+        Attribuer un accès offert
+      </button>
+      <button type="button" class="button secondary" (click)="open(row,'credit')">
+        Ajouter des crédits
+      </button>
+      <button type="button" class="button secondary" (click)="open(row,'status')">
+        {{row.organizationStatus==='ACTIVE'?'Suspendre':'Réactiver'}}
+      </button>
+      @if(row.stripeLinked && data.stripeConfigured){<button
+        type="button"
+        class="button secondary"
+        (click)="reconcile(row.id)"
+        [disabled]="busy()"
+      >
+        Réconcilier Stripe</button
+      >}
+    </div>
+    @for(grant of row.grants ?? [];track grant.id){ @if(!grant.revokedAt){
+    <p>
+      {{grant.plan || grant.code}} · {{grant.reason}} @if (grant.endsAt) { · Jusqu’au {{grant.endsAt
+      | date:'mediumDate'}} }
+      <button type="button" class="button secondary" (click)="open(row,'revoke',grant.id)">
+        Révoquer
+      </button>
+    </p>
+    } } } }
+  </article>
+  } @empty {
+  <p>{{section==='payments'?'Aucune facture enregistrée.':'Aucun résultat.'}}</p>
+  } @if(data.page > 1 || data.next){
+  <div class="billing-actions">
+    <button
+      class="button secondary"
+      [disabled]="data.page <= 1 || busy()"
+      (click)="load(data.page-1)"
+    >
+      Précédente
+    </button>
+    <span>Page {{data.page}}</span>
+    <button class="button secondary" [disabled]="!data.next || busy()" (click)="load(data.page+1)">
+      Suivante
+    </button>
+  </div>
+  } } } @if(busy()){
+  <p role="status">Chargement…</p>
+  }
+</main>

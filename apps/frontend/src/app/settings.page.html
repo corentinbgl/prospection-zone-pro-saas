@@ -1,0 +1,132 @@
+<main class="page workspace-page" id="contenu">
+  <app-page-header
+    title="Paramètres du compte"
+    description="Gérez vos informations, votre sécurité et votre apparence."
+  />
+  <div class="settings-columns">
+    <mat-card appearance="outlined" class="form-card">
+      <h2>Informations personnelles</h2>
+      <p>Modifiez votre nom et vos coordonnées depuis votre profil.</p>
+      <a routerLink="/app/profil">Modifier mon profil</a>
+    </mat-card>
+    <mat-card appearance="outlined" class="form-card">
+      <h2>Apparence</h2>
+      <app-theme-select />
+    </mat-card>
+    <mat-card appearance="outlined" class="form-card wide-card">
+      <h2>Sécurité</h2>
+      <p>Gérez votre mot de passe et les sessions de votre compte.</p>
+      <div class="settings-links">
+        <a routerLink="." fragment="mot-de-passe">Mot de passe</a
+        ><a routerLink="." fragment="sessions">Sessions actives</a>
+      </div>
+    </mat-card>
+    <mat-card appearance="outlined" class="form-card">
+      <h2 id="mot-de-passe">Modification du mot de passe</h2>
+      <form class="form-stack" [formGroup]="passwordForm" (ngSubmit)="confirmPasswordChange()">
+        <mat-form-field appearance="outline">
+          <mat-label>Mot de passe actuel</mat-label>
+          <input
+            #currentInput
+            matInput
+            formControlName="currentPassword"
+            type="password"
+            autocomplete="current-password"
+          />
+          <app-password-toggle
+            matSuffix
+            [field]="currentInput"
+            label="Afficher le mot de passe actuel"
+          />
+          <mat-error>Saisissez votre mot de passe actuel.</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Nouveau mot de passe</mat-label>
+          <input
+            #newInput
+            matInput
+            formControlName="password"
+            type="password"
+            autocomplete="new-password"
+          />
+          <app-password-toggle
+            matSuffix
+            [field]="newInput"
+            label="Afficher le nouveau mot de passe"
+          />
+          <mat-hint>Entre 15 et 128 caractères.</mat-hint>
+          <mat-error>Saisissez entre 15 et 128 caractères.</mat-error>
+        </mat-form-field>
+        @if (passwordError()) {
+        <app-error-state [message]="passwordError()" />
+        } @if (passwordNotice()) {
+        <app-notification-toast [message]="passwordNotice()" />
+        }
+        <button matButton="filled" type="submit" [disabled]="passwordPending()">
+          Modifier le mot de passe
+        </button>
+      </form>
+    </mat-card>
+
+    <mat-card appearance="outlined" class="form-card">
+      <h2 id="sessions">Sessions actives</h2>
+      @if (sessionsError()) {
+      <app-error-state [message]="sessionsError()" />
+      } @if (!sessionsReady() && !sessionsError()) {
+      <app-loading-state message="Chargement des sessions…" />
+      } @if (sessionsReady()) {
+      <ul class="sessions">
+        @for (session of sessions(); track session.id) {
+        <li>
+          <div>
+            <strong>{{ session.current ? 'Session actuelle' : 'Autre session' }}</strong>
+            <span>Dernière activité {{ session.lastUsedAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+          </div>
+          <button
+            matButton="outlined"
+            type="button"
+            [disabled]="revoking() !== null"
+            (click)="confirmRevoke(session)"
+          >
+            {{ session.current ? 'Fermer cette session' : 'Révoquer' }}
+          </button>
+        </li>
+        } @empty {
+        <li>Aucune session active.</li>
+        }
+      </ul>
+      }
+    </mat-card>
+
+    @if (organization()?.role === 'OWNER') {
+    <mat-card appearance="outlined" class="form-card">
+      <h2>Organisation active</h2>
+      <form class="form-stack" [formGroup]="orgForm" (ngSubmit)="updateOrganization()">
+        <mat-form-field appearance="outline">
+          <mat-label>Nom de l’organisation</mat-label>
+          <input matInput formControlName="name" autocomplete="organization" />
+          <mat-error>Saisissez un nom (150 caractères maximum).</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>SIRET (facultatif)</mat-label>
+          <input matInput formControlName="siret" inputmode="numeric" />
+          <mat-error>Le SIRET doit contenir 14 chiffres.</mat-error>
+        </mat-form-field>
+        @if (orgError()) {
+        <app-error-state [message]="orgError()" />
+        } @if (orgNotice()) {
+        <app-notification-toast [message]="orgNotice()" />
+        }
+        <button matButton="filled" type="submit" [disabled]="orgPending()">
+          Enregistrer l’organisation
+        </button>
+      </form>
+    </mat-card>
+    } @else {
+    <mat-card appearance="outlined" class="form-card">
+      <h2>Organisation active</h2>
+      <p>{{ organization()?.name ?? 'Aucune organisation active' }}</p>
+    </mat-card>
+    }
+  </div>
+</main>

@@ -1,0 +1,113 @@
+<main id="contenu">
+  <section class="hero">
+    <div class="site-container hero-grid">
+      <div class="hero-copy">
+        <p class="hero-label"><span></span> Prospection commerciale B2B</p>
+        <h1>Trouvez les entreprises de votre secteur en quelques clics.</h1>
+        <p class="hero-intro">
+          Sélectionnez votre zone géographique, filtrez les entreprises correspondant à votre cible
+          et exportez votre fichier de prospection.
+        </p>
+        <div class="hero-actions">
+          <a class="button primary" routerLink="/inscription">Commencer gratuitement</a>
+          <a class="button hero-secondary" routerLink="/tarifs">Découvrir les abonnements</a>
+          <a class="button hero-secondary" routerLink="/app/recherche"
+            >Rechercher des entreprises</a
+          >
+        </div>
+      </div>
+      <app-map-preview />
+    </div>
+    <div class="hero-bottom">
+      <div class="site-container hero-bottom-inner">
+        <span><app-icon name="locate-fixed" />Recherche, carte et exports B2B</span>
+        <a routerLink="/fonctionnalites">Voir les fonctionnalités disponibles</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section site-container" aria-labelledby="parcours">
+    <div class="section-heading">
+      <div>
+        <h2 id="parcours">De la zone au fichier de prospection</h2>
+      </div>
+      <p>Les données disponibles varient selon les sources et les restrictions de diffusion.</p>
+    </div>
+    <div class="feature-grid steps-grid">
+      @for (step of steps; track step.title) {
+      <article class="surface feature">
+        <span class="icon-tile"><app-icon [name]="step.icon" /></span>
+        <h3>{{ step.title }}</h3>
+        <p>{{ step.text }}</p>
+      </article>
+      }
+    </div>
+  </section>
+
+  <section class="site-band" aria-labelledby="metiers">
+    <div class="site-container audience">
+      <div>
+        <h2 id="metiers">Pour les professionnels B2B</h2>
+        <p>
+          Commerciaux, indépendants, TPE et PME peuvent préparer des fichiers adaptés à leur
+          secteur.
+        </p>
+        <a class="button secondary" routerLink="/solutions">Explorer les cas d’usage</a>
+      </div>
+      <div class="audience-list">
+        <p><app-icon name="route" /> Commerciaux terrain</p>
+        <p><app-icon name="user-round" /> Indépendants</p>
+        <p><app-icon name="building-2" /> TPE et PME</p>
+        <p><app-icon name="users" /> Équipes commerciales</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="site-section site-container" aria-labelledby="modules">
+    <div class="section-heading">
+      <div>
+        <h2 id="modules">Modules de prospection</h2>
+      </div>
+      <a class="button secondary" routerLink="/fonctionnalites">Tous les modules</a>
+    </div>
+    <div class="feature-grid">
+      @for (feature of highlighted; track feature.title) {
+      <article class="surface feature">
+        <span class="icon-tile"><app-icon [name]="feature.icon" /></span>
+        <h3>{{ feature.title }}</h3>
+        <p>{{ feature.description }}</p>
+        @if (availability(feature.code); as state) {
+        <p>
+          {{ state==='AVAILABLE'?'Disponible':state==='FUTURE'?'Prochainement':'Temporairement
+          indisponible' }}
+        </p>
+        }
+      </article>
+      }
+    </div>
+  </section>
+
+  <section class="site-band" aria-labelledby="offres">
+    <div class="site-container site-section">
+      <div class="section-heading">
+        <div>
+          <h2 id="offres">Une formule pour chaque rythme</h2>
+        </div>
+        <a class="button secondary" routerLink="/tarifs">Comparer les formules</a>
+      </div>
+      <app-pricing-grid [preview]="true" />
+    </div>
+  </section>
+
+  <section class="site-section site-container faq" aria-labelledby="faq">
+    <h2 id="faq">Questions fréquentes</h2>
+    <div>
+      @for (item of questions; track item.question) {
+      <details>
+        <summary>{{ item.question }} <app-icon name="chevron-down" /></summary>
+        <p>{{ item.answer }}</p>
+      </details>
+      }
+    </div>
+  </section>
+</main>

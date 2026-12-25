@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /app/
+Disallow: /admin/
+Disallow: /api/
+Disallow: /connexion
+Disallow: /inscription
+Disallow: /verification-email
+Disallow: /mot-de-passe-oublie
+Disallow: /reinitialisation-mot-de-passe

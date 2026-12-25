@@ -1,0 +1,26 @@
+name: prospection-zone-pro-saas-test
+services:
+  db:
+    image: postgis/postgis:17-3.6
+    environment:
+      POSTGRES_DB: prospection_zone_pro_test
+      POSTGRES_USER: prospection_test
+      POSTGRES_PASSWORD: fixture-local-only
+    ports:
+      - '127.0.0.1:55433:5432'
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U prospection_test -d prospection_zone_pro_test']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    environment:
+      MP_MAX_MESSAGES: '500'
+    ports:
+      - '127.0.0.1:11025:1025'
+      - '127.0.0.1:18025:8025'

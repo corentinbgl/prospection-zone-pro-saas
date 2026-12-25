@@ -1,0 +1,9 @@
+# Optimisation et planification
+
+La présélection PostGIS ordonne d’abord les visites verrouillées, puis la priorité CRM enrichie par la prochaine action et l’ancienneté du contact, puis la distance géographique. Cette dernière sert uniquement à présélectionner. Le calcul utilise les durées et distances routières orientées du fournisseur. Les oppositions, données retirées ou expirées et prospects archivés sont écartés. Le géocodage de secours est limité à quatre tentatives par calcul et exige un numéro d’adresse. Les candidats sans adresse exploitable restent à corriger.
+
+Le moteur fixe les rendez-vous dans l’ordre horaire. Il insère ensuite les visites par priorité à la position faisable qui minimise le temps de conduite. Il tente des inversions locales sans déplacer les jalons verrouillés et revalide chaque horaire. La pause peut avoir une heure fixe ou une plage de début. Le plan inclut un temps de conduite, un temps de visite, une attente et une marge. Les horaires sont convertis avec PostgreSQL et le fuseau Europe/Paris. Les heures locales ambiguës ou inexistantes lors d’un changement d’heure sont refusées.
+
+L’ordre de référence essaie d’insérer les mêmes visites selon leur ordre de présélection. Une comparaison est affichée uniquement si cet ordre est faisable. La méthode est déterministe et ne garantit pas l’optimum global. Les durées excluent le trafic en temps réel. Les données indisponibles ne sont pas remplacées par une vitesse ou un tracé fictifs.
+
+Le recalcul terrain repart d’un point choisi explicitement à l’heure courante et conserve les visites déjà enregistrées. Pour le recalcul manuel, les boutons d’ordre constituent une alternative au glisser-déposer. Les versions et tâches sont persistées dans PostgreSQL et les crédits ne sont débités qu’au moment de la publication d’un résultat valide.

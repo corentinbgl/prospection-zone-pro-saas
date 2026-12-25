@@ -1,0 +1,44 @@
+# Préparation du lancement commercial
+
+Pour une recette privée avec quelques pilotes, suivre le [guide de préproduction gratuite](PREPRODUCTION.md). Le parcours de commercialisation ci-dessous reste à valider séparément.
+
+## Bloquant avant commercialisation
+
+- **Valider l’identité du vendeur et les documents.** Fournir la dénomination, l’adresse, les identifiants légaux, le régime de TVA, un contact support et une adresse pour l’exercice des droits. Faire relire mentions légales, informations sur le traitement des données, CGV B2B, remboursement et résiliation. Les pages actuelles portent le statut de brouillon. Valider les mentions des factures et le calendrier de facturation électronique avec le comptable. [Ministère de l’Économie](https://www.economie.gouv.fr/entreprises/gerer-son-entreprise-au-quotidien/gerer-sa-comptabilite-et-ses-demarches/mentions-obligatoires-dune-facture-tout-savoir)
+- **Valider la réutilisation commerciale des sources.** Confirmer les conditions et quotas de l’API Recherche d’entreprises et d’IGN, les attributions, les restrictions de diffusion et la procédure de réception des oppositions. Tester la fraîcheur sur les zones visées par les premiers clients. La couverture dépend des sources, des filtres et de la géolocalisation disponible. La limitation de navigation freine la collecte automatisée. Les adresses ou identifiants visibles restent consultables manuellement. [Sources du projet](DATA_PROVIDERS.md) · [Conditions Géoplateforme](https://cartes.gouv.fr/cgu/) · [CNIL](https://www.cnil.fr/fr/questions-reponses-sur-les-referentiels-relatifs-la-gestion-des-activites-commerciales-et-des)
+- **Valider la facturation.** La recette en bac à sable a confirmé le refus et le paiement via Checkout hébergé, la 3D Secure, l’activation Starter, le passage à Pro, le renouvellement, l’impayé, la régularisation et la résiliation à l’échéance. Le site et la base ont confirmé les droits après webhooks. Le renouvellement du compteur a été vérifié en intégration avec une date simulée. Le serveur Stripe est actuellement configuré pour le test et rejette explicitement le mode réel. Un changement séparé et autorisé sera nécessaire avant les encaissements. [Résultats de recette](PROGRESS.md) · [Guide Stripe](STRIPE_SETUP.md)
+- **Valider l’hébergement et le domaine.** Prévoir une machine Linux européenne pour Angular, le proxy TLS, NestJS et un PostgreSQL avec PostGIS sur réseau privé. Pendant la recette d’hébergement, laisser l’instance privée. Fixer la charge attendue, les objectifs de rétablissement et la procédure de restauration. Chiffrer et copier les sauvegardes hors de la machine, tester une restauration sur une base isolée et vérifier la reprise des tâches.
+- **Vérifier l’email et le support.** Choisir et valider un domaine expéditeur, configurer SPF, DKIM et DMARC, les retours d’erreur et le SMTP authentifié. En production, la configuration accepte SMTP avec TLS sur 465 ou STARTTLS obligatoire sur 587. Vérifier la réception des liens d’inscription et de réinitialisation sur un fournisseur externe. Renseigner une adresse réelle dans `SUPPORT_EMAIL` et tester la réponse. Pro ne promet pas de support prioritaire.
+- **Valider le proxy et l’exploitation.** Définir l’origine HTTPS exacte, conserver le cookie Secure préfixé `__Host-`, valider la confiance accordée au proxy en tenant compte du contrôle par IP, limiter l’accès à Swagger et aux ports privés. Utiliser un stockage de secrets dédié et contrôler les logs, les alertes, l’utilisation disque, la file de recherche, les HTTP 429 et les échecs de webhooks. Tester les temps de réponse sous charge sur une instance isolée.
+- **Obtenir la validation du propriétaire.** Valider le budget, le domaine, les documents et la recette. Autoriser séparément l’ouverture publique et le passage Stripe réel.
+
+### Ordre de mise en service après validation
+
+1. Réserver le domaine et provisionner un serveur Linux européen. Créer le compte de service et le pare-feu, puis installer Node.js 24 et PostgreSQL/PostGIS avec les versions du dépôt. Garder la base privée.
+2. Créer une base et un utilisateur dédiés, activer PostGIS, conserver une sauvegarde initiale et vérifier sa restauration. Installer les dépendances avec `npm ci`, lancer `npm run check`, puis `npm run db:migrate` avec la configuration de la base validée.
+3. Servir le répertoire Angular `apps/frontend/dist/frontend/browser` avec réécriture des routes vers `index.html`. Transmettre `/api/*` au backend sur `127.0.0.1:3000` en préservant le chemin. Exécuter NestJS avec `npm run start -w @prospection/backend` sous un gestionnaire de services. Configurer TLS et poser `NODE_ENV=production`, `APP_ORIGIN`, `APP_PUBLIC_URL`, les secrets PostgreSQL et les variables SMTP. Vérifier la racine du build et les journaux du proxy avant ouverture.
+4. Configurer le domaine d’envoi, envoyer des liens de recette, vérifier les cookies, l’isolation, les quotas et les exports sur mobile. Garder le paiement de recette dans le bac à sable.
+5. Activer les sauvegardes et alertes, restaurer une copie isolée et valider la procédure de retour arrière. Relire le catalogue, les conditions commerciales et les informations juridiques.
+6. Après l’autorisation Stripe distincte, adapter le garde-fou actuellement réservé au test, valider l’isolation des identifiants et webhooks entre environnements et utiliser un endpoint HTTPS signé. Rejouer la recette sur la configuration autorisée avant d’ouvrir les ventes.
+
+### Budget indicatif
+
+| Poste                                         | Prévision de départ                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| VPS européen, IPv4 et sauvegarde hors machine | Enveloppe proposée de 12 à 25 € HT/mois pour un petit volume. Confirmer le devis, la disponibilité, les sauvegardes et la charge avant achat. [Hetzner Cloud](https://www.hetzner.com/cloud/cost-optimized/)                                                                                                                         |
+| Domaine .fr                                   | Exemple OVHcloud affiché à 4,99 € HT la première année et 7,79 € HT au renouvellement. [Tarifs OVHcloud](https://www.ovhcloud.com/fr/domains/tld/fr/)                                                                                                                                                                                |
+| Email transactionnel                          | Brevo indique un palier gratuit de 300 envois par jour. Vérifier les conditions, la délivrabilité et le tarif du volume nécessaire. [Offres Brevo](https://help.brevo.com/hc/en-us/articles/208589409-About-Brevo-s-pricing-plans)                                                                                                   |
+| Paiement et abonnement                        | Stripe affiche 1,5 % + 0,25 € par paiement pour une carte standard de l’EEE et 0,7 % du volume traité via Billing à l’usage. Les frais varient selon le moyen de paiement, le pays et les services activés. [Stripe Payments](https://stripe.com/fr/pricing) · [Stripe Billing](https://stripe.com/fr/billing/subscriptions/pricing) |
+
+PostgreSQL, Mailpit et Stripe en bac à sable servent à la recette locale. L’enveloppe mensuelle ci-dessus couvre un démarrage auto-administré, avec les frais Stripe variables et les coûts professionnels éventuels en sus. Une base gérée séparée nécessite un devis supplémentaire.
+
+## Amélioration non bloquante
+
+- Enrichir les métriques par zone et par mode de recherche, et améliorer l’observation des refus de diffusion.
+- Donner à l’utilisateur un historique détaillé de ses fichiers. La page Exports reprend actuellement les recherches sources et permet de régénérer un export selon les droits et quotas du moment.
+- Mesurer la productivité du parcours après les premiers retours et ajuster les filtres présentés.
+
+## Fonctionnalité prévue après lancement
+
+- CRM, imports, phoning, calendrier, relances, opportunités et tournées restent disponibles aux organisations pilotes autorisées selon leurs droits. Publier progressivement depuis l’administration.
+- Radar, copilote et gestion d’équipe restent en développement. Leur activation commerciale nécessite une implémentation et une validation distinctes.

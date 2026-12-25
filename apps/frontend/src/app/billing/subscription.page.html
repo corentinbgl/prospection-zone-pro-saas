@@ -1,0 +1,184 @@
+<main class="workspace-page" id="contenu">
+  <header class="page-header">
+    <div>
+      <h1>Mon abonnement</h1>
+      <p>Offre, consommation et factures de l’organisation active.</p>
+    </div>
+  </header>
+  @if (issue()) {
+  <p role="alert" class="billing-error">{{issue()}}</p>
+  } @if (message()) {
+  <p role="status">{{message()}}</p>
+  } @if (account(); as data) {
+  <section class="surface billing-card">
+    <h2>{{data.plan.name}}</h2>
+    <p class="billing-status">{{statuses[data.status]}}</p>
+    @if (checkoutReturn === 'confirmation' && data.source !== 'STRIPE') {
+    <p role="status">Stripe vérifie le paiement. L’offre sera actualisée après confirmation.</p>
+    } @if (!data.stripeConfigured) {
+    <p>Les paiements Stripe de test ne sont pas configurés.</p>
+    }
+    <dl class="billing-metrics">
+      <div>
+        <dt>Tarif</dt>
+        <dd>{{amount(data.amount)}} @if(data.period){ HT / {{periodLabel(data.period)}} }</dd>
+      </div>
+      <div>
+        <dt>Début</dt>
+        <dd>{{data.startsAt | date:'mediumDate'}}</dd>
+      </div>
+      @if(data.nextBillingAt){
+      <div>
+        <dt>Prochaine échéance</dt>
+        <dd>{{data.nextBillingAt | date:'mediumDate'}}</dd>
+      </div>
+      } @if(data.endsAt){
+      <div>
+        <dt>Fin de l’accès</dt>
+        <dd>{{data.endsAt | date:'mediumDate'}}</dd>
+      </div>
+      }
+    </dl>
+    <div class="billing-actions">
+      <a class="button secondary" href="/app/abonnement#offres">Comparer les offres</a>
+      @if(data.owner && data.linkedToStripe && data.stripeConfigured) {
+      <button type="button" class="button secondary" [disabled]="busy()" (click)="portal()">
+        Moyen de paiement
+      </button>
+      @if(data.source === 'STRIPE') {
+      <button
+        type="button"
+        class="button secondary"
+        [disabled]="busy()"
+        (click)="cancel(!data.cancelScheduled)"
+      >
+        {{data.cancelScheduled ? 'Annuler la résiliation' : 'Résilier à l’échéance'}}
+      </button>
+      } } @if(data.owner && data.recovery){<button
+        class="button secondary"
+        type="button"
+        (click)="recover()"
+        [disabled]="busy()"
+      >
+        Récupérer mes données commerciales</button
+      >}
+    </div>
+  </section>
+  <section class="surface billing-card" id="consommation">
+    <h2>Consommation</h2>
+    <div class="billing-quota-grid">
+      @for(row of visibleUsage();track row.code) {
+      <article>
+        <h3>{{quotaLabels[row.code]}}</h3>
+        @if(planned(row.code)){
+        <p>Prochainement · {{row.limit}} prévus</p>
+        } @else if(row.limit === null){
+        <p>{{row.used}} utilisés · Sans quota commercial</p>
+        } @else {
+        <label
+          >{{row.used}} / {{row.limit}} · {{row.remaining}} restants
+          <progress
+            [max]="row.limit || 1"
+            [value]="row.used"
+            [attr.aria-label]="quotaLabels[row.code]"
+          ></progress>
+        </label>
+        } @if(row.renewsAt && row.limit !== null && !planned(row.code)){<small
+          >Renouvellement le {{row.renewsAt | date:'mediumDate'}}</small
+        >}
+      </article>
+      }
+    </div>
+  </section>
+  <section class="surface billing-card">
+    <h2>Fonctionnalités de l’offre</h2>
+    <ul class="billing-features">
+      @for(item of data.modules;track item.code) { @if(data.plan.features.includes(item.code)) {
+      <li>
+        {{item.label}} · {{item.state === 'AVAILABLE' ? 'Disponible' : item.state === 'FUTURE' ?
+        'Prochainement' : 'Temporairement indisponible'}}
+      </li>
+      } }
+    </ul>
+  </section>
+  <section class="surface billing-card" id="offres">
+    <h2>Comparer les offres</h2>
+    <div class="segments" role="group" aria-label="Période de facturation">
+      <button type="button" (click)="period.set('MONTH')" [attr.aria-pressed]="period()==='MONTH'">
+        Mensuel
+      </button>
+      <button type="button" (click)="period.set('YEAR')" [attr.aria-pressed]="period()==='YEAR'">
+        Annuel
+      </button>
+    </div>
+    @if(data.owner && data.stripeConfigured && data.source !== 'STRIPE') {
+    <label class="billing-field"
+      >Code promotionnel (facultatif)<input [(ngModel)]="promotion" maxlength="40"
+    /></label>
+    }
+    <div class="billing-quota-grid">
+      @for(offer of paidOffers();track offer.code) {
+      <article>
+        <h3>{{offer.name}}</h3>
+        @for(price of offer.prices;track price.interval){ @if(price.interval===period()){
+        <p>{{amount(price.amount)}} HT / {{periodLabel(price.interval)}}</p>
+        } }
+        <p>{{offer.description}}</p>
+        @if(data.owner && data.stripeConfigured && data.source !== 'GIFT') {
+        <button
+          type="button"
+          class="button secondary"
+          [disabled]="busy() || (data.source==='STRIPE' && data.plan.code===offer.code && data.period===period())"
+          (click)="select(offer.code)"
+        >
+          {{data.source==='STRIPE'?'Estimer le changement':'Ouvrir Stripe en mode test'}}
+        </button>
+        }
+      </article>
+      }
+    </div>
+    <a routerLink="/tarifs">Voir le comparatif complet</a>
+    <a routerLink="/cgv">Conditions générales de vente</a>
+    @if(quote();as item) {
+    <section class="billing-highlight">
+      <h3>Confirmer le changement</h3>
+      <p>
+        Montant immédiat estimé {{amount(item.due)}}. Nouveau tarif {{amount(item.amount)}} HT /
+        {{periodLabel(item.interval)}}.
+      </p>
+      <p>
+        Application prévue le {{item.effectiveAt | date:'mediumDate'}} @if(!item.deferred){ après
+        confirmation du paiement. }
+      </p>
+      <div class="billing-actions">
+        <button type="button" class="button primary" (click)="confirm()" [disabled]="busy()">
+          Confirmer le changement
+        </button>
+        <button type="button" class="button secondary" (click)="quote.set(null)">Fermer</button>
+      </div>
+    </section>
+    }
+  </section>
+  @if(data.owner) {
+  <section class="surface billing-card">
+    <h2>Factures</h2>
+    @for(row of invoices();track row.id){
+    <p>
+      {{row.number || 'Facture'}} · {{row.issuedAt | date:'mediumDate'}} · {{amount(row.amount)}} ·
+      {{statuses[row.status] || row.status}} @if(data.stripeConfigured){<button
+        type="button"
+        class="button secondary"
+        (click)="invoice(row.id)"
+        [disabled]="busy()"
+      >
+        Consulter la facture</button
+      >}
+    </p>
+    } @empty {
+    <p>Aucune facture enregistrée.</p>
+    }
+  </section>
+  } } @else if(!issue()) {
+  <p role="status">Chargement de l’abonnement…</p>
+  }
+</main>

@@ -1,0 +1,174 @@
+<header class="page-header">
+  <div>
+    <h1>{{ result()?.company?.name ?? 'Fiche entreprise' }}</h1>
+    <p>{{ result()?.company?.tradeName }}</p>
+  </div>
+  <a
+    class="button secondary"
+    routerLink="/app/recherche"
+    [queryParams]="research ? {recherche:research} : undefined"
+    >Retour à la recherche</a
+  >
+</header>
+@if (issue()) {
+<p class="message" role="alert">{{ issue() }}</p>
+} @if (notice()) {
+<p class="notice" role="status">{{ notice() }}</p>
+} @if (result(); as row) {
+<div class="search-layout">
+  <section class="surface panel">
+    <h2>Identité administrative</h2>
+    <dl class="stats">
+      <div>
+        <dt>SIREN</dt>
+        <dd>
+          {{ row.company.siren }}
+          <button class="copy" type="button" (click)="copy(row.company.siren)">
+            Copier le SIREN
+          </button>
+        </dd>
+      </div>
+      <div>
+        <dt>SIRET</dt>
+        <dd>
+          {{ row.establishment.siret }}
+          <button class="copy" type="button" (click)="copy(row.establishment.siret)">
+            Copier le SIRET
+          </button>
+        </dd>
+      </div>
+      <div>
+        <dt>Forme juridique</dt>
+        <dd>{{ row.company.legalForm ?? 'Inconnue' }}</dd>
+      </div>
+      <div>
+        <dt>Activité principale</dt>
+        <dd>
+          {{ row.company.activityLabel ?? 'Inconnue' }}
+          <small>{{ row.company.naf }} {{ row.company.nafVersion }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt>Unité légale</dt>
+        <dd>
+          {{ row.company.status === 'A' ? 'Active' : row.company.status === 'C' ? 'Cessée' :
+          'Inconnue' }}
+        </dd>
+      </div>
+      <div>
+        <dt>Création de l’entreprise</dt>
+        <dd>
+          {{ row.company.createdOn ? (row.company.createdOn | date:'dd/MM/yyyy':'UTC') : 'Inconnue'
+          }}
+        </dd>
+      </div>
+      <div>
+        <dt>Effectif de l’entreprise</dt>
+        <dd>{{ workforceLabel(row.company.workforce,row.company.workforceYear) }}</dd>
+      </div>
+    </dl>
+    <h2>Dirigeants</h2>
+    @if (row.officers.length) {
+    <ul>
+      @for (officer of row.officers; track $index) {
+      <li>
+        {{ officer.firstName }} {{ officer.lastName }} @if (officer.role) { · {{ officer.role }} }
+      </li>
+      }
+    </ul>
+    } @else {
+    <p class="muted">Aucun dirigeant diffusible disponible.</p>
+    }
+    <div class="actions">
+      <a
+        class="button secondary"
+        [href]="'https://annuaire-entreprises.data.gouv.fr/entreprise/'+row.company.siren"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Annuaire des entreprises</a
+      >
+    </div>
+  </section>
+  <div class="search-side">
+    <section class="surface panel">
+      <h2>Établissement {{ row.establishment.name ?? '' }}</h2>
+      <p>{{ row.establishment.address ?? 'Adresse indisponible' }}</p>
+      <div class="actions">
+        @if (row.establishment.address) {
+        <button class="button secondary" type="button" (click)="copy(row.establishment.address)">
+          Copier l’adresse
+        </button>
+        <a
+          class="button secondary"
+          [href]="external(row,'waze')"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Waze</a
+        >
+        <a
+          class="button secondary"
+          [href]="external(row,'maps')"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Google Maps</a
+        >
+        }
+      </div>
+      <dl class="stats">
+        <div>
+          <dt>Établissement</dt>
+          <dd>
+            {{ row.establishment.status === 'A' ? 'Ouvert' : row.establishment.status === 'F' ?
+            'Fermé' : 'Inconnu' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Type</dt>
+          <dd>
+            {{ row.establishment.headquarters === null ? 'Inconnu' : row.establishment.headquarters
+            ? 'Siège' : 'Secondaire' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Activité</dt>
+          <dd>
+            {{ row.establishment.activityLabel ?? 'Inconnue' }}
+            <small>{{ row.establishment.naf }}</small>
+          </dd>
+        </div>
+        <div>
+          <dt>Création de l’établissement</dt>
+          <dd>
+            {{ row.establishment.createdOn ? (row.establishment.createdOn | date:'dd/MM/yyyy':'UTC')
+            : 'Inconnue' }}
+          </dd>
+        </div>
+        <div>
+          <dt>Effectif de l’établissement</dt>
+          <dd>{{ workforceLabel(row.establishment.workforce,row.establishment.workforceYear) }}</dd>
+        </div>
+        <div>
+          <dt>Source</dt>
+          <dd>{{ row.source }}</dd>
+        </div>
+        <div>
+          <dt>Dernière actualisation</dt>
+          <dd>{{ row.updatedAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+        </div>
+      </dl>
+    </section>
+    @if (row.establishment.point) {
+    <section class="surface panel">
+      <h2>Localisation</h2>
+      <p class="description muted">
+        Coordonnées {{ row.establishment.coordinateSource }} · {{ row.establishment.precision ===
+        'housenumber' ? 'numéro de voirie' : 'précision fournie par la source' }}
+      </p>
+      <pz-business-map [tiles]="tiles()" [rows]="[row]" />
+    </section>
+    }
+  </div>
+</div>
+} @else if (!issue()) {
+<p role="status">Chargement de la fiche…</p>
+}

@@ -1,0 +1,830 @@
+<header class="page-header">
+  <div>
+    <h1>{{ mapFirst ? 'Carte de prospection' : 'Rechercher des entreprises' }}</h1>
+    <p>Explorez les établissements français à partir des données publiques officielles.</p>
+  </div>
+  <a
+    class="button secondary"
+    [routerLink]="mapFirst ? '/app/recherche' : '/app/carte'"
+    [queryParams]="job() ? {recherche:job()?.id} : null"
+    >{{ mapFirst ? 'Vue recherche' : 'Vue cartographique' }}</a
+  >
+</header>
+
+@if (!activeOrg()?.activeOrganization) {
+<p class="surface panel" role="status">
+  Sélectionnez une organisation active pour accéder aux recherches.
+</p>
+} @else {
+<div class="search-layout">
+  <form class="surface panel search-form" (ngSubmit)="start()">
+    <h2>Critères de recherche</h2>
+    <label
+      >Rechercher par
+      <select [ngModel]="draft.mode" (ngModelChange)="modeChanged($event)" name="mode">
+        @for (mode of modes; track mode.value) {
+        <option
+          [value]="mode.value"
+          [disabled]="mode.value!=='communes' && !billing.permits('ADVANCED_SEARCH')"
+        >
+          {{ mode.label }}
+        </option>
+        }
+      </select>
+    </label>
+    @if (draft.mode === 'company') {
+    <label
+      >Nom, SIREN ou SIRET<input
+        type="search"
+        name="company"
+        [(ngModel)]="draft.query"
+        maxlength="120"
+        placeholder="Nom de l’entreprise ou identifiant"
+    /></label>
+    } @if (draft.mode === 'communes') {
+    <ng-container [ngTemplateOutlet]="communePicker"></ng-container>
+    } @if (draft.mode === 'department') {
+    <ng-container [ngTemplateOutlet]="departmentPicker"></ng-container>
+    } @if (draft.mode === 'radius') {
+    <label
+      >Adresse de départ<input
+        type="search"
+        name="address"
+        [(ngModel)]="addressText"
+        (ngModelChange)="lookup($event,'address')"
+        autocomplete="off"
+    /></label>
+    @if (addressSuggestions().length) {
+    <ul class="suggestions" aria-label="Adresses proposées">
+      @for (item of addressSuggestions(); track $index) {
+      <li><button type="button" (click)="chooseAddress(item)">{{ item.label }}</button></li>
+      }
+    </ul>
+    }
+    <label
+      >Rayon à vol d’oiseau (km)<input
+        type="number"
+        name="radius"
+        [(ngModel)]="draft.radiusKm"
+        min="1"
+        max="50"
+    /></label>
+    <div class="field-grid" aria-label="Coordonnées du point de départ">
+      <label
+        >Latitude<input
+          type="number"
+          name="lat"
+          step="any"
+          [ngModel]="draft.center?.lat"
+          (ngModelChange)="draft.center={lat:$event,lon:draft.center?.lon ?? 0}"
+      /></label>
+      <label
+        >Longitude<input
+          type="number"
+          name="lon"
+          step="any"
+          [ngModel]="draft.center?.lon"
+          (ngModelChange)="draft.center={lat:draft.center?.lat ?? 0,lon:$event}"
+      /></label>
+    </div>
+    } @if (draft.mode === 'polygon') {
+    <p class="muted description">
+      Cliquez sur la carte pour ajouter des sommets. Faites glisser les poignées pour modifier la
+      zone.
+    </p>
+    <div class="actions">
+      <button
+        type="button"
+        class="button secondary"
+        [disabled]="!draft.polygon?.length"
+        (click)="removeVertex()"
+      >
+        Retirer le dernier point
+      </button>
+      <button
+        type="button"
+        class="button secondary"
+        [disabled]="!draft.polygon?.length"
+        (click)="removeVertex(true)"
+      >
+        Effacer la zone
+      </button>
+    </div>
+    <p class="description">{{ draft.polygon?.length ?? 0 }} / 40 sommets</p>
+    }
+    <div class="fields">
+      <label
+        >Secteur d’activité<select name="section" [(ngModel)]="draft.section">
+          <option value="">Tous les secteurs</option>
+          @for(item of references()?.sections;track item.code){
+          <option [value]="item.code">{{item.label}}</option>
+          }
+        </select></label
+      >
+      <label
+        >Effectif<select name="workforce" [(ngModel)]="draft.workforce">
+          @for(item of references()?.workforce;track item.code){
+          <option [value]="item.code">{{item.label}}</option>
+          }
+        </select></label
+      >
+      <label class="inline"
+        ><input type="checkbox" name="active" [(ngModel)]="draft.activeCompanies" /> Unités légales
+        actives uniquement</label
+      >
+      @if(billing.permits('ADVANCED_SEARCH')){
+      <label
+        >Type d’établissement<select name="kind" [(ngModel)]="draft.establishmentKind">
+          <option value="all">Tous les établissements</option>
+          <option value="headquarters">Sièges sociaux</option>
+          <option value="branches">Établissements secondaires</option>
+        </select></label
+      >
+      <div class="field-grid">
+        <label
+          >Entreprise créée après le<input
+            type="date"
+            name="companyFrom"
+            [(ngModel)]="draft.companyFrom"
+        /></label>
+        <label
+          >Entreprise créée avant le<input
+            type="date"
+            name="companyTo"
+            [(ngModel)]="draft.companyTo"
+        /></label>
+      </div>
+      }
+      <button type="button" class="button secondary" (click)="resetCriteriaFilters()">
+        Réinitialiser les filtres
+      </button>
+    </div>
+    <details>
+      <summary>Filtres avancés</summary>
+      <div class="fields">
+        <label
+          >Codes NAF<input
+            name="naf"
+            [(ngModel)]="nafText"
+            maxlength="100"
+            placeholder="Ex. 47.11D, 56.10A"
+        /></label>
+        <label
+          >Ajouter depuis la nomenclature Insee
+          <select #nafChoice (change)="addNaf(nafChoice)">
+            <option value="">Choisir un code NAF</option>
+            @for(activity of references()?.naf;track activity.code){
+            <option [value]="activity.code">{{activity.code}} · {{activity.label}}</option>
+            }
+          </select>
+        </label>
+        <label class="inline"
+          ><input type="checkbox" name="open" [(ngModel)]="draft.openEstablishments" />
+          Établissements ouverts uniquement</label
+        >
+        @if(billing.permits('ADVANCED_SEARCH')){
+        <label
+          >Code de forme juridique<input
+            name="legalForm"
+            [(ngModel)]="draft.legalForm"
+            maxlength="4"
+            inputmode="numeric"
+            placeholder="Ex. 5710"
+        /></label>
+        @if(draft.mode!=='communes'){<ng-container [ngTemplateOutlet]="communePicker" />}
+        @if(draft.mode!=='department'){<ng-container [ngTemplateOutlet]="departmentPicker" />}
+        <div class="field-grid">
+          <label
+            >Établissement créé après le<input
+              type="date"
+              name="establishmentFrom"
+              [(ngModel)]="draft.establishmentFrom"
+          /></label>
+          <label
+            >Établissement créé avant le<input
+              type="date"
+              name="establishmentTo"
+              [(ngModel)]="draft.establishmentTo"
+          /></label>
+        </div>
+        }
+      </div>
+    </details>
+    @if (lookupIssue()) {
+    <p class="message" role="alert">{{ lookupIssue() }}</p>
+    }
+    <button
+      class="button primary launch"
+      type="submit"
+      [disabled]="submitting() || activeOrg()?.activeOrganization?.role === 'VIEWER'"
+    >
+      {{ submitting() ? 'Planification…' : 'Lancer la recherche' }}
+    </button>
+    @if (activeOrg()?.activeOrganization?.role === 'VIEWER') {
+    <p class="description muted">Votre rôle permet de consulter l’historique et ses résultats.</p>
+    }
+
+    <ng-template #communePicker>
+      <label
+        >Ajouter une commune<input
+          type="search"
+          name="commune"
+          [(ngModel)]="communeText"
+          (ngModelChange)="lookup($event,'commune')"
+          placeholder="Nom ou code INSEE / postal"
+          autocomplete="off"
+      /></label>
+      @if (suggestions().length) {
+      <ul class="suggestions" aria-label="Communes proposées">
+        @for (commune of suggestions(); track commune.code) {
+        <li>
+          <button type="button" (click)="addCommune(commune)">
+            {{ commune.name }} · {{ commune.code }} @if(commune.postcodes.length){ ({{
+            commune.postcodes.join(', ') }}) }
+          </button>
+        </li>
+        }
+      </ul>
+      } @if (communes.length) {
+      <ul class="chips" aria-label="Communes sélectionnées">
+        @for (commune of communes; track commune.code) {
+        <li>
+          <button
+            type="button"
+            (click)="deleteCommune(commune.code)"
+            [attr.aria-label]="'Retirer '+commune.name+' '+commune.code"
+          >
+            {{ commune.name }} {{ commune.code }} <span aria-hidden="true">×</span>
+          </button>
+        </li>
+        }
+      </ul>
+      }
+    </ng-template>
+    <ng-template #departmentPicker>
+      <label
+        >Département<select name="department" [(ngModel)]="draft.department">
+          <option value="">Tous les départements</option>
+          @for (item of references()?.departments; track item.code) {
+          <option [value]="item.code">{{ item.code }} · {{ item.name }}</option>
+          }
+        </select></label
+      >
+      @if (!references()?.departments?.length) {
+      <label
+        >Code du département<input
+          name="departmentCode"
+          [(ngModel)]="draft.department"
+          maxlength="3"
+          placeholder="Ex. 84"
+      /></label>
+      }
+    </ng-template>
+  </form>
+
+  <div class="search-side">
+    @if (mapFirst || draft.mode === 'radius' || draft.mode === 'polygon' || job()?.criteria?.center
+    || job()?.criteria?.polygon || results()?.rows?.length) {
+    <section class="surface panel">
+      <h2>Carte</h2>
+      @if (draft.mode === 'radius') {
+      <p class="description muted">Cliquez sur la carte pour placer le centre du rayon.</p>
+      }
+      <pz-business-map
+        [tiles]="references()?.tiles ?? null"
+        [rows]="results()?.rows ?? []"
+        [center]="draft.mode === 'radius' && draft.center ? draft.center : job()?.criteria?.center"
+        [radius]="draft.mode === 'radius' && draft.center ? draft.radiusKm : job()?.criteria?.radiusKm"
+        [polygon]="(draft.mode === 'polygon' && draft.polygon?.length ? draft.polygon : job()?.criteria?.polygon) ?? []"
+        [drawing]="draft.mode === 'polygon' || draft.mode === 'radius' ? draft.mode : undefined"
+        [focusId]="focus()"
+        (pointChosen)="choosePoint($event)"
+        (vertexMoved)="moveVertex($event)"
+        (markerChosen)="marker($event)"
+      />
+    </section>
+    }
+    <section class="surface panel">
+      <h2>Historique des recherches</h2>
+      @if (history().length) {
+      <ul class="history">
+        @for (item of history(); track item.id) {
+        <li>
+          <button
+            type="button"
+            (click)="open(item.id)"
+            [attr.aria-current]="job()?.id === item.id ? 'true' : null"
+          >
+            <strong>{{ item.criteria.query || modeLabel(item.criteria.mode) }}</strong>
+            <span
+              >{{ item.createdAt | date:'dd/MM/yyyy HH:mm' }} · {{ statuses[item.status] }} · {{
+              item.establishments }} étab.</span
+            >
+          </button>
+        </li>
+        }
+      </ul>
+      } @else {
+      <p class="description muted">Votre organisation n’a aucune recherche enregistrée.</p>
+      }
+    </section>
+  </div>
+</div>
+
+@if (issue()) {
+<p class="message" role="alert">{{ issue() }}</p>
+@if(issue().includes('Quota')){<a routerLink="/app/abonnement" fragment="consommation"
+  >Voir ma consommation et les offres</a
+>} } @if (notice()) {
+<p class="notice" role="status">{{ notice() }}</p>
+} @if (job(); as current) {
+<section class="surface panel progress-panel">
+  <div class="section-header">
+    <div>
+      <h2>Avancement</h2>
+      <p class="status" role="status">{{ statuses[current.status] }}</p>
+    </div>
+    @if (activeOrg()?.activeOrganization?.role !== 'VIEWER') {
+    <div class="actions">
+      @if (isRunning(current)) {
+      <button
+        type="button"
+        class="button secondary"
+        (click)="change('pause')"
+        [disabled]="changing()"
+      >
+        Mettre en pause
+      </button>
+      } @if (isRunning(current) || current.status === 'PAUSED') {
+      <button
+        type="button"
+        class="button secondary"
+        (click)="change('cancel')"
+        [disabled]="changing()"
+      >
+        Annuler
+      </button>
+      } @if (current.resumable) {
+      <button
+        type="button"
+        class="button secondary"
+        (click)="change('resume')"
+        [disabled]="changing()"
+      >
+        {{ current.status === 'PARTIAL' ? 'Continuer la recherche' : 'Reprendre' }}
+      </button>
+      } @if (!isRunning(current)) {
+      <button
+        type="button"
+        class="button secondary"
+        (click)="refreshData()"
+        [disabled]="changing()"
+      >
+        Actualiser les données
+      </button>
+      }
+    </div>
+    }
+  </div>
+  <dl class="stats">
+    <div>
+      <dt>Entreprises</dt>
+      <dd>{{ current.companies }}</dd>
+    </div>
+    <div>
+      <dt>Unités légales annoncées</dt>
+      <dd>{{ current.announcedCompanies ?? 'Indéterminé' }}</dd>
+    </div>
+    <div>
+      <dt>Unités légales reçues</dt>
+      <dd>{{ current.diagnostics.rawCompanies ?? '–' }}</dd>
+    </div>
+    <div>
+      <dt>Établissements reçus</dt>
+      <dd>{{ current.diagnostics.rawEstablishments ?? '–' }}</dd>
+    </div>
+    <div>
+      <dt>Établissements uniques</dt>
+      <dd>{{ current.establishments }}</dd>
+    </div>
+    <div>
+      <dt>Communes traitées</dt>
+      <dd>{{ current.communesProcessed }}</dd>
+    </div>
+    <div>
+      <dt>Pages récupérées</dt>
+      <dd>{{ current.pagesFetched }}</dd>
+    </div>
+    <div>
+      <dt>Pages restantes estimées</dt>
+      <dd>{{ current.pagesRemaining ?? 'Indéterminé' }}</dd>
+    </div>
+    <div>
+      <dt>État du fournisseur</dt>
+      <dd>{{ providerState(current) }}</dd>
+    </div>
+    <div>
+      <dt>Candidats sans coordonnées fiables</dt>
+      <dd>{{ current.ungeolocated }}</dd>
+    </div>
+    <div>
+      <dt>Temps écoulé</dt>
+      <dd>{{ elapsed(current) }}</dd>
+    </div>
+    <div>
+      <dt>Candidats exclus</dt>
+      <dd>{{ current.skipped }}</dd>
+    </div>
+  </dl>
+  @if (current.partialReasons.length) {
+  <div class="coverage">
+    <strong>Limites de couverture</strong>
+    <ul>
+      @for (reason of current.partialReasons; track reason) {
+      <li>{{ reason }}</li>
+      }
+    </ul>
+  </div>
+  } @if (current.error) {
+  <p class="message" role="status">{{ current.error }}</p>
+  }
+  <details>
+    <summary>Détails de la recherche</summary>
+    <dl class="stats">
+      <div>
+        <dt>Établissements reçus, doublons compris</dt>
+        <dd>{{ current.diagnostics.rawEstablishments ?? '–' }}</dd>
+      </div>
+      <div>
+        <dt>Doublons détectés</dt>
+        <dd>{{ current.duplicates }}</dd>
+      </div>
+      <div>
+        <dt>Établissements fermés exclus</dt>
+        <dd>{{ current.diagnostics.closedEstablishments ?? '–' }}</dd>
+      </div>
+      <div>
+        <dt>Unités légales à diffusion restreinte</dt>
+        <dd>{{ current.diagnostics.restrictedCompanies ?? '–' }}</dd>
+      </div>
+      <div>
+        <dt>Établissements à diffusion restreinte</dt>
+        <dd>{{ current.diagnostics.restrictedEstablishments ?? '–' }}</dd>
+      </div>
+      <div>
+        <dt>Candidats hors zone</dt>
+        <dd>{{ current.diagnostics.outsideArea ?? '–' }}</dd>
+      </div>
+      <div>
+        <dt>Candidats écartés par les autres filtres</dt>
+        <dd>{{ current.diagnostics.otherFilters ?? '–' }}</dd>
+      </div>
+      <div>
+        <dt>Candidats d’effectif inconnu</dt>
+        <dd>{{ current.diagnostics.unknownWorkforce ?? '–' }}</dd>
+      </div>
+      <div>
+        <dt>Candidats sans coordonnées fiables</dt>
+        <dd>{{ current.ungeolocated }}</dd>
+      </div>
+      <div>
+        <dt>Pages restantes estimées</dt>
+        <dd>{{ current.pagesRemaining ?? 'Indéterminé' }}</dd>
+      </div>
+      <div>
+        <dt>Appels réels au fournisseur et au géocodage</dt>
+        <dd>{{ current.apiCalls }}</dd>
+      </div>
+      <div>
+        <dt>Pages servies depuis le cache</dt>
+        <dd>{{ current.cacheHits }}</dd>
+      </div>
+      <div>
+        <dt>Pages périmées renouvelées</dt>
+        <dd>{{ current.diagnostics.expiredCachePages ?? '–' }}</dd>
+      </div>
+      <div>
+        <dt>Pages obsolètes renouvelées</dt>
+        <dd>{{ current.diagnostics.obsoleteCachePages ?? '–' }}</dd>
+      </div>
+    </dl>
+    @if (current.criteria.communes && current.criteria.communes.length > 1) {
+    <p class="description muted">
+      Les totaux reçus et annoncés par commune peuvent compter une même unité légale plusieurs fois.
+    </p>
+    } @if (current.refreshRequested) {
+    <p class="description muted">
+      Les pages sont récupérées auprès du fournisseur pour cette actualisation.
+    </p>
+    }
+  </details>
+  <details>
+    <summary>Critères appliqués · {{ modeLabel(current.criteria.mode) }}</summary>
+    @if (current.strategyVersion === 1) {
+    <p class="description muted">
+      Cette recherche date de la stratégie précédente. Actualisez les données pour utiliser la
+      pagination étendue.
+    </p>
+    }
+    <dl class="stats">
+      @for (item of criteriaSummary(current); track item.label) {
+      <div>
+        <dt>{{ item.label }}</dt>
+        <dd>{{ item.value }}</dd>
+      </div>
+      }
+    </dl>
+  </details>
+</section>
+
+@if (results(); as result) {
+<section class="surface panel">
+  <pz-search-crm
+    #crm
+    [job]="current.id"
+    [rows]="result.rows"
+    [selected]="crmSelection()"
+    [all]="allFiltered()"
+    [total]="result.total"
+    [filters]="filters"
+  />
+  <div class="section-header">
+    <div>
+      <h2>Résultats d’entreprises</h2>
+      <p class="description muted">{{ result.total }} établissements après filtrage</p>
+    </div>
+    @if (activeOrg()?.activeOrganization?.role !== 'VIEWER') {
+    <div class="actions">
+      <button
+        type="button"
+        class="button primary"
+        (click)="download('xlsx')"
+        [disabled]="exporting() || !result.total"
+      >
+        Exporter Excel
+      </button>
+      <button
+        type="button"
+        class="button secondary"
+        (click)="download('csv')"
+        [disabled]="exporting() || !result.total"
+      >
+        Exporter CSV
+      </button>
+    </div>
+    }
+  </div>
+  <div class="filter-row">
+    <label
+      >Recherche dans les résultats<input
+        type="search"
+        [(ngModel)]="filters.q"
+        (ngModelChange)="refreshFiltered(true)"
+        maxlength="100"
+        placeholder="Entreprise, adresse ou identifiant"
+    /></label>
+    @if (billing.permits('ADVANCED_SEARCH')) {
+    <label
+      >Ancienneté de l’entreprise<select
+        [(ngModel)]="filters.recent"
+        (ngModelChange)="refreshFiltered()"
+      >
+        <option value="false">Toutes les entreprises</option>
+        <option value="true">Entreprises de moins de 24 mois</option>
+      </select></label
+    >
+    }
+    <label
+      >Trier par<select [(ngModel)]="filters.sort" (ngModelChange)="refreshFiltered(false,false)">
+        <option value="name">Nom</option>
+        <option value="date">Date de création</option>
+        <option value="distance">Distance</option>
+        <option value="siret">SIRET</option>
+      </select></label
+    >
+    <label
+      >Ordre<select [(ngModel)]="filters.direction" (ngModelChange)="refreshFiltered(false,false)">
+        <option value="asc">Croissant</option>
+        <option value="desc">Décroissant</option>
+      </select></label
+    >
+  </div>
+  @if (filters.recent === 'true') {
+  <p class="description muted">
+    Filtre appliqué à la date de création de l’unité légale. Les dates inconnues sont exclues.
+  </p>
+  } @if (activeOrg()?.activeOrganization?.role !== 'VIEWER') {
+  <div class="actions selection">
+    <button
+      type="button"
+      class="button secondary"
+      (click)="chooseAll()"
+      [disabled]="!result.total || allFiltered()"
+    >
+      Sélectionner tous les résultats filtrés
+    </button>
+    <button
+      type="button"
+      class="button secondary"
+      (click)="clearSelection()"
+      [disabled]="!allFiltered() && !selected().size"
+    >
+      Effacer la sélection
+    </button>
+    <span class="muted">{{ allFiltered() ? result.total : selected().size }} sélectionnés</span>
+  </div>
+  <details class="export-details">
+    <summary>Export avancé et sélection</summary>
+    @if(billing.permits('ADVANCED_SEARCH')) {
+    <div class="filter-row">
+      @for (item of columns; track item[0]) {
+      <label class="inline"
+        ><input
+          type="checkbox"
+          [ngModel]="enabled().has(item[0])"
+          (ngModelChange)="selectColumn(item[0],$event)"
+        />
+        {{ item[1] }}</label
+      >
+      }
+    </div>
+    }
+    <div class="actions">
+      <button
+        type="button"
+        class="button secondary"
+        (click)="download('xlsx',true,true)"
+        [disabled]="exporting() || (!allFiltered() && !selected().size)"
+      >
+        Excel sélection
+      </button>
+      <button
+        type="button"
+        class="button secondary"
+        (click)="download('csv',true,true)"
+        [disabled]="exporting() || (!allFiltered() && !selected().size)"
+      >
+        CSV sélection
+      </button>
+      <button
+        type="button"
+        class="button secondary"
+        (click)="download('xlsx',true)"
+        [disabled]="exporting() || !result.total"
+      >
+        Excel filtré
+      </button>
+      <button
+        type="button"
+        class="button secondary"
+        (click)="download('csv',true)"
+        [disabled]="exporting() || !result.total"
+      >
+        CSV filtré
+      </button>
+    </div>
+  </details>
+  } @if (result.rows.length) {
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Tableau des établissements">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">
+            <input
+              #pageSelection
+              type="checkbox"
+              aria-label="Sélectionner la page"
+              [checked]="checkedPage(result.rows)"
+              [disabled]="allFiltered()"
+              (change)="togglePage(pageSelection.checked)"
+            />
+          </th>
+          <th scope="col">Entreprise</th>
+          <th scope="col">Identifiants</th>
+          <th scope="col">Adresse</th>
+          <th scope="col">Activité</th>
+          <th scope="col">Création</th>
+          <th scope="col">Effectif</th>
+          <th scope="col">Statut</th>
+          <th scope="col">Distance</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of result.rows; track row.establishment.siret) {
+        <tr
+          [id]="'row-'+row.establishment.siret"
+          [class.focus-row]="focus() === row.establishment.siret"
+        >
+          <td>
+            <input
+              #rowSelection
+              type="checkbox"
+              [attr.aria-label]="'Sélectionner '+row.company.name"
+              [checked]="allFiltered() || selected().has(row.establishment.siret)"
+              [disabled]="allFiltered()"
+              (change)="toggle(row,rowSelection.checked)"
+            />
+          </td>
+          <th scope="row">
+            <a
+              [routerLink]="['/app/entreprises', row.establishment.siret]"
+              [queryParams]="{recherche:current.id}"
+              >{{ row.company.name }}</a
+            >
+            @if (row.company.tradeName) { <small>{{ row.company.tradeName }}</small> }
+            <small>{{ officerLabel(row) }}</small
+            ><small>Actualisé le {{ row.updatedAt | date:'dd/MM/yyyy' }}</small>
+            @if(crm.presence()[row.establishment.siret];as prospect){<small
+              ><a [routerLink]="['/app/prospects',prospect]">Déjà dans le CRM</a></small
+            >} @else if(crm.canAdd()){<button
+              type="button"
+              class="copy"
+              [disabled]="crm.busy()"
+              (click)="crm.add('selected',[row.establishment.siret])"
+            >
+              Ajouter au CRM</button
+            >}
+          </th>
+          <td>
+            <button
+              type="button"
+              class="copy"
+              (click)="copy(row.company.siren)"
+              [attr.aria-label]="'Copier le SIREN '+row.company.siren"
+            >
+              {{ row.company.siren }}</button
+            ><button
+              type="button"
+              class="copy"
+              (click)="copy(row.establishment.siret)"
+              [attr.aria-label]="'Copier le SIRET '+row.establishment.siret"
+            >
+              {{ row.establishment.siret }}
+            </button>
+          </td>
+          <td>
+            {{ row.establishment.address ?? 'Inconnue' }}<small
+              >{{ row.establishment.postcode }} {{ row.establishment.communeName }}</small
+            >
+            @if (row.establishment.address) {
+            <button type="button" class="copy" (click)="copy(row.establishment.address)">
+              Copier l’adresse
+            </button>
+            } @if (row.establishment.point) {
+            <button type="button" class="copy" (click)="focus.set(row.establishment.siret)">
+              Voir sur la carte
+            </button>
+            }
+          </td>
+          <td>
+            {{ row.establishment.activityLabel ?? row.company.activityLabel ?? 'Inconnue' }}<small
+              >{{ row.establishment.naf ?? row.company.naf }}</small
+            >
+          </td>
+          <td>
+            {{ row.company.createdOn ? (row.company.createdOn | date:'dd/MM/yyyy':'UTC') :
+            'Inconnue' }}<small
+              >Établissement {{ row.establishment.createdOn ? (row.establishment.createdOn |
+              date:'dd/MM/yyyy':'UTC') : 'inconnue' }}</small
+            >
+          </td>
+          <td>{{ workforceLabel(row.establishment.workforce,row.establishment.workforceYear) }}</td>
+          <td>
+            {{ row.establishment.status === 'A' ? 'Ouvert' : row.establishment.status === 'F' ?
+            'Fermé' : 'Inconnu' }}<small
+              >{{ row.establishment.headquarters === null ? 'Type inconnu' :
+              row.establishment.headquarters ? 'Siège' : 'Secondaire' }}</small
+            >
+          </td>
+          <td>{{ row.distanceKm === null ? '–' : (row.distanceKm | number:'1.0-2') + ' km' }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="actions pagination">
+    <button
+      class="button secondary"
+      type="button"
+      (click)="goToPage(result.page-1)"
+      [disabled]="result.page <= 1"
+    >
+      Précédente</button
+    ><span>Page {{ result.page }}</span
+    ><button
+      class="button secondary"
+      type="button"
+      (click)="goToPage(result.page+1)"
+      [disabled]="result.page * result.pageSize >= result.total"
+    >
+      Suivante
+    </button>
+  </div>
+  } @else {
+  <p role="status" class="description muted">
+    {{ isRunning(current) ? 'Les premiers résultats apparaîtront ici.' : 'Aucun établissement pour
+    les filtres actuels.' }}
+  </p>
+  }
+</section>
+} } }

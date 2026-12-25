@@ -4,11 +4,17 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:routes:real": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --runInBand --testMatch \"**/route-provider.official.ts\"",
     "dev": "npm run build && concurrently --kill-others \"tsc -p tsconfig.build.json --watch --preserveWatchOutput\" \"node --watch --env-file-if-exists=../../.env dist/main.js\"",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --runInBand",
+    "test:integration": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --runInBand --testMatch \"**/*.integration.ts\"",
+    "start:test": "tsc -p tsconfig.test-server.json && node dist-test/testing/test-server.js",
+    "test:search:official": "tsc -p tsconfig.test-server.json && node dist-test/testing/search-official.js",
+    "admin:bootstrap": "npm run build && node --env-file-if-exists=../../.env dist/identity/create-admin.js",
+    "billing": "npm run build && node --env-file-if-exists=../../.env dist/billing/billing-cli.js",
     "migration:run": "npm run build && node --env-file-if-exists=../../.env ../../node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js",
     "migration:show": "npm run build && node --env-file-if-exists=../../.env ../../node_modules/typeorm/cli.js migration:show -d dist/database/data-source.js",
     "migration:revert": "npm run build && node --env-file-if-exists=../../.env ../../node_modules/typeorm/cli.js migration:revert -d dist/database/data-source.js"
@@ -22,13 +28,18 @@
     "@prospection/shared": "0.1.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.2",
+    "exceljs": "4.4.0",
+    "nodemailer": "10.6.2",
     "pg": "^8.16.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "stripe": "23.2.0",
     "typeorm": "^1.1.3"
   },
   "devDependencies": {
     "@jest/globals": "^30.0.0",
+    "@types/express": "5.0.6",
+    "@types/nodemailer": "8.0.2",
     "jest": "^30.0.0",
     "ts-jest": "^29.4.15"
   }

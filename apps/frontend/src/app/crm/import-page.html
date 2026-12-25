@@ -1,0 +1,285 @@
+<header class="page-header">
+  <h1>Importer des prospects</h1>
+  <a class="button secondary" routerLink="/app/prospects">Mes prospects</a>
+</header>
+@if (issue()) {
+<p role="alert" class="crm-error">{{ issue() }}</p>
+} @if (job(); as data) { @if (running()) {
+<section class="surface crm-panel" aria-live="polite">
+  <h2>Import en cours</h2>
+  <p>{{ data.name }}</p>
+  <label class="crm-field">
+    {{ data.processed }} sur {{ data.total }} lignes traitées · {{ progress() }} %
+    <progress [value]="data.processed" [max]="data.total"></progress>
+  </label>
+  <p>Tu peux fermer cette page. L’import continue et son résultat reste disponible ici.</p>
+</section>
+} @else {
+<section class="surface crm-panel">
+  <h2>
+    {{ data.status === 'PAUSED_QUOTA' ? 'Import en attente de crédits' : data.status === 'FAILED' ?
+    'Import interrompu' : 'Import terminé' }}
+  </h2>
+  <p>{{ data.name }}</p>
+  @if (data.error) {
+  <p role="alert" class="crm-error">{{ data.error }}</p>
+  } @if (data.status === 'PAUSED_QUOTA') {
+  <div class="crm-actions">
+    <button type="button" class="button primary" (click)="resume()" [disabled]="pending()">
+      Reprendre l’import
+    </button>
+    <a class="button secondary" routerLink="/app/abonnement" fragment="consommation"
+      >Voir mes quotas</a
+    >
+  </div>
+  }
+  <dl class="crm-metrics" aria-label="Bilan de l’import">
+    <div>
+      <dt>Prospects importés</dt>
+      <dd>{{ data.created }}</dd>
+    </div>
+    <div>
+      <dt>Prospects déjà existants</dt>
+      <dd>{{ data.existing }}</dd>
+    </div>
+    <div>
+      <dt>Ajoutés à la liste</dt>
+      <dd>{{ data.linked }}</dd>
+    </div>
+    <div>
+      <dt>Doublons traités</dt>
+      <dd>{{ data.duplicates }}</dd>
+    </div>
+    <div>
+      <dt>Lignes à vérifier</dt>
+      <dd>{{ problems().length }}</dd>
+    </div>
+    <div>
+      <dt>Lignes exclues</dt>
+      <dd>{{ data.excluded }}</dd>
+    </div>
+  </dl>
+  <div class="crm-actions">
+    <a
+      class="button secondary"
+      routerLink="/app/prospects"
+      [queryParams]="data.listId ? { liste: data.listId } : {}"
+    >
+      {{ data.listId ? 'Voir ma liste de prospects' : 'Voir mes prospects' }}
+    </a>
+    <a
+      class="button primary"
+      routerLink="/app/phoning"
+      [queryParams]="data.listId ? { liste: data.listId } : {}"
+    >
+      Commencer le phoning
+    </a>
+    <button type="button" class="button secondary" (click)="reset()">
+      Importer un autre fichier
+    </button>
+  </div>
+</section>
+@if (data.issues.length) {
+<details class="surface crm-panel">
+  <summary>Lignes à vérifier et lignes exclues</summary>
+  <div class="crm-actions">
+    <button type="button" class="button secondary" (click)="download(data)">
+      Télécharger les lignes non importées
+    </button>
+    @if (problems().length) {
+    <button type="button" class="button secondary" [disabled]="pending()" (click)="ignore()">
+      Ignorer toutes les lignes à vérifier
+    </button>
+    }
+  </div>
+  @for (row of problems().slice(problemPage * 20, (problemPage + 1) * 20); track row.line) {
+  <article class="crm-item">
+    <h3>Ligne {{ row.line }} · {{ row.values.name || row.values.siret || 'Prospect' }}</h3>
+    <p>{{ row.reason }}</p>
+    @if (review()?.line === row.line) {
+    <form class="crm-compact" (ngSubmit)="correct()">
+      @if (row.candidates?.length) {
+      <label class="crm-field"
+        >Établissement proposé
+        <select #candidateSelect name="candidate" (change)="editing.siret = candidateSelect.value">
+          <option value="">Choisir un établissement</option>
+          @for (candidate of row.candidates; track candidate.siret) {
+          <option [value]="candidate.siret">
+            {{ candidate.name }} · {{ candidate.address || candidate.town }} · {{ candidate.siret }}
+          </option>
+          }
+        </select>
+      </label>
+      }
+      <div class="crm-fields">
+        <label
+          >SIRET<input
+            name="siret"
+            [(ngModel)]="editing.siret"
+            inputmode="numeric"
+            pattern="[0-9]{14}"
+            required
+        /></label>
+        <label>Contact<input name="contact" [(ngModel)]="editing.contact" maxlength="100" /></label>
+        <label
+          >Téléphone<input name="phone" type="tel" [(ngModel)]="editing.phone" maxlength="40"
+        /></label>
+        <label
+          >E-mail<input name="email" type="email" [(ngModel)]="editing.email" maxlength="254"
+        /></label>
+        <label
+          >Statut commercial<input name="status" [(ngModel)]="editing.status" maxlength="80"
+        /></label>
+        <label
+          >Notes<textarea name="note" [(ngModel)]="editing.note" maxlength="4000"></textarea>
+        </label>
+      </div>
+      <button class="button primary" [disabled]="pending()">Importer cette ligne corrigée</button>
+    </form>
+    } @else {
+    <div class="crm-actions">
+      <button type="button" class="button secondary" (click)="inspect(row)">Corriger</button>
+      <button
+        type="button"
+        class="button secondary"
+        [disabled]="pending()"
+        (click)="ignore([row.line])"
+      >
+        Ignorer
+      </button>
+    </div>
+    }
+  </article>
+  } @if (problems().length > 20) {
+  <div class="crm-actions">
+    <button
+      class="button secondary"
+      type="button"
+      [disabled]="!problemPage"
+      (click)="problemPage = problemPage - 1"
+    >
+      Précédente
+    </button>
+    <button
+      class="button secondary"
+      type="button"
+      [disabled]="(problemPage + 1) * 20 >= problems().length"
+      (click)="problemPage = problemPage + 1"
+    >
+      Suivante
+    </button>
+  </div>
+  }
+</details>
+} } } @else {
+<section class="surface crm-panel" (dragover)="$event.preventDefault()" (drop)="drop($event)">
+  <h2>Choisir un fichier Excel ou CSV</h2>
+  <label
+    class="button secondary crm-file-picker"
+    [class.crm-file-disabled]="pending() || !api.canManage()"
+  >
+    Sélectionner un fichier
+    <input
+      class="crm-file-input"
+      aria-label="Fichier à importer"
+      type="file"
+      accept=".xlsx,.csv"
+      (change)="upload($event)"
+      [disabled]="pending() || !api.canManage()"
+    />
+  </label>
+  @if (filename()) {
+  <p class="crm-file-name"><strong>{{ filename() }}</strong></p>
+  }
+  <p class="muted">
+    Dépose le fichier ici ou sélectionne-le. Formats XLSX et CSV UTF-8, jusqu’à 5 000 lignes et 2
+    Mo.
+  </p>
+  @if (pending() && !analysis()) {
+  <p role="status">Analyse du fichier…</p>
+  }
+</section>
+@if (analysis(); as summary) {
+<form class="surface crm-panel" (ngSubmit)="start()">
+  <h2>Destination des prospects</h2>
+  <fieldset class="crm-choice">
+    <legend>Où ajouter les prospects ?</legend>
+    <label
+      ><input type="radio" name="destination" value="NEW" [(ngModel)]="destination" /> Créer une
+      nouvelle liste</label
+    >
+    <label
+      ><input type="radio" name="destination" value="EXISTING" [(ngModel)]="destination" /> Ajouter
+      à une liste existante</label
+    >
+    <label
+      ><input type="radio" name="destination" value="NONE" [(ngModel)]="destination" /> Importer
+      sans liste</label
+    >
+  </fieldset>
+  @if (destination === 'NEW') {
+  <label class="crm-field"
+    >Nom de la liste<input name="listName" [(ngModel)]="listName" maxlength="100" required
+  /></label>
+  } @if (destination === 'EXISTING') {
+  <label class="crm-field"
+    >Liste existante<select name="listId" [(ngModel)]="listId" required>
+      <option value="">Choisir une liste</option>
+      @for (list of lists(); track list.id) {
+      <option [value]="list.id">{{ list.name }}</option>
+      }
+    </select></label
+  >
+  }
+  <dl class="crm-metrics" aria-label="Résumé du fichier">
+    <div>
+      <dt>Lignes détectées</dt>
+      <dd>{{ summary.total }}</dd>
+    </div>
+    <div>
+      <dt>Prêts à importer</dt>
+      <dd>{{ summary.ready }}</dd>
+    </div>
+    <div>
+      <dt>Doublons détectés</dt>
+      <dd>{{ summary.duplicates }}</dd>
+    </div>
+    <div>
+      <dt>Lignes à vérifier</dt>
+      <dd>{{ summary.check }}</dd>
+    </div>
+    @if (summary.automatic) {
+    <div>
+      <dt>À identifier automatiquement</dt>
+      <dd>{{ summary.automatic }}</dd>
+    </div>
+    }
+  </dl>
+  <details>
+    <summary>Ajuster les colonnes du fichier</summary>
+    <div class="crm-fields">
+      @for (field of fields; track field[0]) {
+      <label
+        >{{ field[1] }}<select
+          [ngModelOptions]="{ standalone: true }"
+          [ngModel]="summary.mapping[field[0]] ?? -1"
+          (ngModelChange)="mapField(field[0], $event)"
+          [disabled]="pending()"
+        >
+          <option [ngValue]="-1">Ignorer</option>
+          @for (header of summary.headers; track $index) {
+          <option [ngValue]="$index">{{ header }}</option>
+          }
+        </select></label
+      >
+      }
+    </div>
+  </details>
+  <button
+    class="button primary"
+    [disabled]="pending() || (destination === 'NEW' && !listName.trim()) || (destination === 'EXISTING' && !listId)"
+  >
+    Importer les prospects
+  </button>
+</form>
+} }

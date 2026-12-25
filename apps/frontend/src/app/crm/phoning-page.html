@@ -1,0 +1,416 @@
+<header class="page-header">
+  <div>
+    <h1>Phoning</h1>
+    @if (!state()) {
+    <p>Choisissez votre liste de prospects pour commencer.</p>
+    }
+  </div>
+  <a class="button secondary" routerLink="/app/prospects">Mes prospects</a>
+</header>
+@if (issue()) {
+<p role="alert" class="crm-error">{{ issue() }}</p>
+} @if (info()) {
+<p role="status" class="crm-info">{{ info() }}</p>
+} @if (!state()) {
+<section class="surface crm-panel">
+  <h2>Choisir une liste</h2>
+  @if (lists().length > 8) {
+  <label class="crm-field">Rechercher une liste <input type="search" [(ngModel)]="q" /></label> }
+  <div class="crm-list-grid" aria-label="Listes de prospects">
+    @for (item of visibleLists(); track item.id) {
+    <button
+      type="button"
+      class="crm-list-card"
+      [attr.aria-pressed]="selectedList() === item.id"
+      (click)="choose(item.id)"
+    >
+      <strong>{{ item.name }}</strong>
+      <span>{{ item.size }} prospects · {{ item.remaining ?? 0 }} à traiter</span>
+      @if (item.size) {
+      <progress
+        [value]="item.contacted ?? 0"
+        [max]="item.size"
+        [attr.aria-label]="'Prospects contactés sur la liste ' + item.name"
+      ></progress>
+      }
+    </button>
+    } @empty { @if (!pending()) {
+    <p>
+      Aucune liste à afficher.
+      <a routerLink="/app/listes" [queryParams]="{ nouvelle: 1 }">Créer une liste</a>
+    </p>
+    } }
+  </div>
+  @if (ids.length) {
+  <p>{{ ids.length }} prospect(s) sélectionné(s) depuis le CRM.</p>
+  } @if (resumable(); as resume) {
+  <p>
+    Une session existe pour {{ list()?.name }}. {{ resume.pending }} sur {{ resume.total }}
+    prospects restent à traiter.
+  </p>
+  <div class="crm-actions">
+    <button
+      type="button"
+      class="button primary"
+      [disabled]="pending() || !api.canEdit()"
+      (click)="open(resume.id, true)"
+    >
+      Reprendre la session
+    </button>
+    <button
+      type="button"
+      class="button secondary"
+      [disabled]="pending() || !api.canEdit()"
+      (click)="start(true)"
+    >
+      Démarrer une nouvelle session
+    </button>
+  </div>
+  } @else {
+  <button
+    type="button"
+    class="button primary"
+    [disabled]="(!list() && !ids.length && !selectedStatuses.length) || pending() || !api.canEdit()"
+    (click)="start()"
+  >
+    Commencer le phoning
+  </button>
+  }
+  <details>
+    <summary>Options avancées</summary>
+    <label class="check"
+      ><input type="checkbox" [(ngModel)]="includeWithoutPhone" /> Inclure les prospects sans
+      téléphone</label
+    >
+    @if (list()) {
+    <label class="check"
+      ><input type="checkbox" [(ngModel)]="includeTreated" /> Inclure les prospects déjà
+      traités</label
+    >
+    }
+    <label class="crm-field"
+      >Limiter à certains statuts
+      <select multiple [(ngModel)]="selectedStatuses">
+        @for (status of statusChoices; track status) {
+        <option [value]="status">{{ refs()?.prospectLabels?.[status] }}</option>
+        }
+      </select>
+    </label>
+    <button
+      class="button secondary"
+      type="button"
+      (click)="prepare()"
+      [disabled]="pending() || (!list() && !ids.length && !selectedStatuses.length)"
+    >
+      Voir les prospects éligibles
+    </button>
+    @if (preview(); as counts) {
+    <p>
+      {{ counts.withPhone }} avec téléphone · {{ counts.withoutPhone }} sans téléphone · {{
+      counts.opposed }} avec opposition · {{ counts.unavailable }} indisponibles
+    </p>
+    }
+  </details>
+</section>
+@if (sessions().length) {
+<details class="surface crm-panel">
+  <summary>Historique des sessions</summary>
+  @for (item of sessions(); track item.id) {
+  <p>
+    <button type="button" class="button secondary" (click)="open(item.id)" [disabled]="pending()">
+      {{ sessionName(item) || 'Sélection de prospects' }} · {{ item.startedAt | date: 'short' }} ·
+      {{ sessionLabels[item.status] }}
+    </button>
+  </p>
+  }
+</details>
+} } @else if (state(); as data) {
+<section class="surface crm-panel">
+  <h2>{{ data.status === 'FINISHED' ? 'Session terminée' : 'Session de phoning' }}</h2>
+  <p>{{ sessionName(data) || 'Sélection de prospects' }}</p>
+  <label class="crm-field">
+    {{ data.done }} traités · {{ data.skipped }} passés · {{ data.pending }} restants sur {{
+    data.total }}
+    <progress [value]="data.done + data.skipped" [max]="data.total || 1"></progress>
+  </label>
+  @if (data.status === 'FINISHED') {
+  <p>{{ data.calls ?? 0 }} {{ data.calls === 1 ? 'appel enregistré' : 'appels enregistrés' }}.</p>
+  <button class="button primary" type="button" (click)="returnToLists()" [disabled]="pending()">
+    Revenir aux listes
+  </button>
+  } @else if (data.status === 'PAUSED') {
+  <p>Session en pause.</p>
+  <div class="crm-actions">
+    <button
+      class="button primary"
+      type="button"
+      (click)="change('RESUME')"
+      [disabled]="pending() || !api.canEdit()"
+    >
+      Reprendre la session
+    </button>
+    <button class="button secondary" type="button" (click)="returnToLists()" [disabled]="pending()">
+      Revenir aux listes
+    </button>
+  </div>
+  } @if (data.status === 'ACTIVE') { @if (record(); as row) {
+  <article class="crm-item">
+    <h3>{{ row.prospect.name || 'Entreprise indisponible' }}</h3>
+    @if (officers()) {
+    <p>Dirigeant · {{ officers() }}</p>
+    }
+    <p>
+      {{ row.prospect.address }} @if (row.prospect.town &&
+      !row.prospect.address?.includes(row.prospect.town)) { · {{ row.prospect.town }} }
+    </p>
+    <div class="crm-actions">
+      <span>SIRET {{ row.prospect.siret }}</span>
+      <button
+        type="button"
+        class="button secondary"
+        (click)="copy(row.prospect.siret)"
+        [disabled]="pending()"
+      >
+        Copier le SIRET
+      </button>
+    </div>
+    @if (row.notes[0]; as last) {
+    <p><strong>Dernière note</strong> · {{ last.content }}</p>
+    }
+  </article>
+  @if (allowed() && api.canEdit()) { @if (contacts().length > 1) {
+  <label class="crm-field"
+    >Contact téléphonique
+    <select [ngModel]="selectedContact" (ngModelChange)="pickContact($event)">
+      @for (contact of contacts(); track contact.id) {
+      <option [value]="contact.id">
+        {{ contact.firstName }} {{ contact.lastName || (contact.firstName ? '' : 'Contact') }} · {{
+        contact.phone || 'sans numéro' }}
+      </option>
+      }
+    </select>
+  </label>
+  } @if (editingPhone) {
+  <form (ngSubmit)="savePhone()" class="crm-compact">
+    <label class="crm-field"
+      >Téléphone professionnel
+      <input
+        name="phone"
+        type="tel"
+        autocomplete="tel"
+        maxlength="40"
+        [(ngModel)]="phone"
+        required
+      />
+    </label>
+    <div class="crm-actions">
+      <button class="button secondary" [disabled]="pending() || !phone.trim()">
+        Enregistrer le contact
+      </button>
+      <a
+        class="button secondary"
+        [href]="searchAddress(row.prospect.name, row.prospect.town)"
+        target="_blank"
+        rel="noopener noreferrer"
+        >Chercher le numéro sur Google</a
+      >
+    </div>
+  </form>
+  } @else if (selectedPhone(); as number) {
+  <div class="crm-actions">
+    <a class="button primary" [href]="'tel:' + number" (click)="called = true"
+      >Appeler {{ number }}</a
+    >
+    <button type="button" class="button secondary" (click)="editingPhone = true">
+      Modifier le téléphone
+    </button>
+  </div>
+  }
+  <form (ngSubmit)="submit()" class="crm-compact">
+    <fieldset class="crm-choice">
+      <legend>Résultat</legend>
+      @for (item of choices; track item.value) {
+      <button
+        type="button"
+        class="button secondary"
+        [attr.aria-pressed]="choice === item.value"
+        (click)="chooseResult(item.value)"
+        [disabled]="pending() || (!selectedPhone() && item.value !== 'WRONG_NUMBER')"
+      >
+        {{ item.label }}
+      </button>
+      }
+    </fieldset>
+    @if (choice === 'RESPONSE') {
+    <fieldset class="crm-choice">
+      <legend>Suite de l’échange</legend>
+      <label
+        ><input type="radio" name="answered" value="ANSWERED" [(ngModel)]="answered" /> A
+        répondu</label
+      >
+      <label
+        ><input type="radio" name="answered" value="INTERESTED" [(ngModel)]="answered" />
+        Intéressé</label
+      >
+      <label
+        ><input type="radio" name="answered" value="EXISTING_CUSTOMER" [(ngModel)]="answered" />
+        Déjà client</label
+      >
+    </fieldset>
+    } @if (choice === 'CALL_BACK' || choice === 'NO_ANSWER') {
+    <label class="crm-field"
+      >{{ choice === 'CALL_BACK' ? 'Date et heure du rappel' : 'Programmer un rappel (facultatif)'
+      }}
+      <input
+        name="nextDue"
+        type="datetime-local"
+        [(ngModel)]="nextDue"
+        [required]="choice === 'CALL_BACK'"
+      />
+    </label>
+    } @if (choice === 'APPOINTMENT') {
+    <section class="crm-item">
+      <h3>Rendez-vous avec {{ row.prospect.name }}</h3>
+      @if (selectedPhone(); as number) {
+      <p>{{ contactName() ? contactName() + ' · ' : '' }}{{ number }}</p>
+      }
+      <div class="crm-fields">
+        <label
+          >Motif du rendez-vous<input
+            name="title"
+            [(ngModel)]="meetingTitle"
+            maxlength="150"
+            required
+        /></label>
+        <label>Adresse<input name="address" [(ngModel)]="address" maxlength="300" /></label>
+        <label
+          >Date et heure<input
+            name="meetingFrom"
+            type="datetime-local"
+            [(ngModel)]="meetingFrom"
+            required
+        /></label>
+        <label
+          >Durée en minutes<input
+            name="minutes"
+            type="number"
+            [(ngModel)]="meetingMinutes"
+            min="5"
+            max="720"
+            required
+        /></label>
+      </div>
+      @if (issue().includes('chevauche')) {
+      <label class="check"
+        ><input type="checkbox" name="overlap" [(ngModel)]="overlap" /> Confirmer le
+        chevauchement</label
+      >
+      }
+    </section>
+    } @if (choice === 'WRONG_NUMBER' && selectedPhone()) {
+    <label class="check"
+      ><input type="checkbox" name="called" [(ngModel)]="called" /> Un appel a été tenté à ce
+      numéro</label
+    >
+    } @if (choice === 'DO_NOT_CONTACT') {
+    <fieldset class="crm-choice">
+      <legend>Périmètre de l’opposition</legend>
+      <label
+        >Canal<select name="channel" [(ngModel)]="oppositionChannel">
+          <option value="ALL">Tous les canaux</option>
+          <option value="PHONE">Téléphone</option>
+          <option value="EMAIL">E-mail</option>
+        </select></label
+      >
+      <label
+        ><input type="checkbox" name="contactOnly" [(ngModel)]="contactOnly" /> Appliquer au contact
+        choisi uniquement</label
+      >
+      <label
+        ><input type="checkbox" name="opposition" [(ngModel)]="confirmOpposition" /> Confirmer
+        l’opposition</label
+      >
+    </fieldset>
+    }
+    <label class="crm-field"
+      >Note facultative<textarea name="note" [(ngModel)]="note" maxlength="4000"></textarea>
+    </label>
+    <button class="button primary" [disabled]="!canSubmit()">
+      Enregistrer et passer au suivant
+    </button>
+  </form>
+  } @else {
+  <p>La prospection téléphonique est indisponible pour ce prospect.</p>
+  }
+  <div class="crm-actions">
+    <button
+      type="button"
+      class="button secondary"
+      (click)="change('SKIP')"
+      [disabled]="pending() || !api.canEdit()"
+    >
+      Passer ce prospect
+    </button>
+    <button
+      type="button"
+      class="button secondary"
+      (click)="change('PAUSE')"
+      [disabled]="pending() || !api.canEdit()"
+    >
+      Mettre en pause
+    </button>
+  </div>
+  } @else if (issue() && data.current) {
+  <button class="button secondary" type="button" (click)="open(data.id)" [disabled]="pending()">
+    Recharger le prospect courant
+  </button>
+  } }
+</section>
+@if (data.processed.length || data.status === 'ACTIVE') {
+<details class="surface crm-panel">
+  <summary>Prospects précédents et gestion de la session</summary>
+  @for (previous of data.processed; track previous.id) {
+  <div class="crm-actions">
+    <span
+      >{{ previous.name || 'Prospect précédent' }} @if (previous.outcome) { · {{
+      outcomeLabel(previous.outcome) }} }</span
+    >
+    <button
+      class="button secondary"
+      type="button"
+      (click)="history(previous.prospectId)"
+      [disabled]="pending()"
+    >
+      Voir le résultat
+    </button>
+    @if (!previous.outcome && api.canEdit()) {
+    <button
+      class="button secondary"
+      type="button"
+      (click)="change('REVISIT', previous.id)"
+      [disabled]="pending()"
+    >
+      Reprendre ce prospect
+    </button>
+    }
+  </div>
+  } @if (viewed(); as previous) {
+  <article class="crm-item">
+    <h3>{{ previous.prospect.name }}</h3>
+    @for (call of previous.calls; track call.id) {
+    <p>{{ call.calledAt | date: 'short' }} · {{ outcomeLabel(call.outcome) }} · {{ call.note }}</p>
+    }
+    <a [routerLink]="['/app/prospects', previous.prospect.id]">Ouvrir la fiche du prospect</a>
+  </article>
+  } @if (data.status === 'ACTIVE') {
+  <button
+    class="button secondary"
+    type="button"
+    (click)="change('FINISH')"
+    [disabled]="pending() || !api.canEdit()"
+  >
+    Terminer la session
+  </button>
+  }
+</details>
+} }

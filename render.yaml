@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: prospection-zone-pro-pilote
+    runtime: node
+    plan: free
+    region: frankfurt
+    autoDeployTrigger: off
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node apps/backend/dist/preview.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.22.3
+      - key: NODE_ENV
+        value: production
+      - key: BILLING_MODE
+        value: local
+      - key: STRIPE_ENABLED
+        value: 'false'
+      - key: BILLING_DISABLED_MODULES
+        value: ROUTES
+      - key: PILOT_ACCESS_KEY
+        generateValue: true
+      - key: NEON_DATABASE_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false

@@ -2,6 +2,7 @@
   "name": "prospection-zone-pro-saas",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -11,6 +12,10 @@
     "npm": "^11.0.0"
   },
   "scripts": {
+    "predev": "npm run build -w @prospection/shared",
+    "pretest": "npm run build -w @prospection/shared",
+    "pretest:integration": "npm run build -w @prospection/shared",
+    "pretest:e2e": "npm run build -w @prospection/shared",
     "dev": "concurrently --kill-others --names backend,frontend \"npm run dev:backend\" \"npm run dev:frontend\"",
     "dev:backend": "npm run dev -w @prospection/backend",
     "dev:frontend": "npm run dev -w @prospection/frontend",
@@ -26,7 +31,15 @@
     "db:migrate": "npm run migration:run -w @prospection/backend",
     "db:migrations": "npm run migration:show -w @prospection/backend",
     "db:revert": "npm run migration:revert -w @prospection/backend",
-    "test:e2e": "playwright test"
+    "test:infra": "docker compose -f infra/docker/compose.test.yml up -d --wait",
+    "test:infra:down": "docker compose -f infra/docker/compose.test.yml down",
+    "test:integration": "npm run test:integration -w @prospection/backend",
+    "test:e2e": "playwright test",
+    "test:stripe:real": "playwright test --config stripe.playwright.config.ts",
+    "test:routes:real": "npm run test:routes:real -w @prospection/backend",
+    "test:search:official": "npm run test:search:official -w @prospection/backend",
+    "admin:bootstrap": "npm run admin:bootstrap -w @prospection/backend --",
+    "billing": "npm run billing -w @prospection/backend --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
@@ -40,6 +53,9 @@
     "typescript-eslint": "^8.0.0"
   },
   "overrides": {
+    "exceljs": {
+      "uuid": "^11.1.1"
+    },
     "glob": "^14.0.2",
     "minimatch": "^11.0.5"
   }

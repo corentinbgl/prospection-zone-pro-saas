@@ -1,0 +1,89 @@
+.support-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  gap: 1rem;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.surface {
+  padding: clamp(0.9rem, 3vw, 1.4rem);
+}
+label,
+form {
+  display: grid;
+  gap: 0.6rem;
+}
+form {
+  margin-top: 1.2rem;
+  gap: 1rem;
+}
+input,
+textarea,
+select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  padding: 0.7rem;
+}
+textarea {
+  resize: vertical;
+}
+.ticket {
+  display: grid;
+  width: 100%;
+  gap: 0.45rem;
+  padding: 1rem 0.6rem;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  background: transparent;
+}
+.ticket:hover,
+.ticket[aria-pressed='true'],
+article {
+  background: var(--surface-soft);
+}
+.ticket[aria-pressed='true'],
+article.agent {
+  border-inline-start: 3px solid var(--action);
+}
+.actions,
+.ticket span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+small {
+  color: var(--muted);
+}
+article {
+  padding: 1rem;
+  margin-block: 0.75rem;
+  border-radius: 0.6rem;
+}
+article small {
+  margin-inline-start: 0.7rem;
+}
+article p {
+  margin-bottom: 0;
+  white-space: pre-wrap;
+}
+@media (max-width: 800px) {
+  .support-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .inbox {
+    max-height: 16rem;
+    overflow: auto;
+  }
+  .conversation {
+    grid-row: 1;
+  }
+}

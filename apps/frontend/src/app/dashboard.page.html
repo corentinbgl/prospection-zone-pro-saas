@@ -1,0 +1,96 @@
+<main class="page workspace-page" id="contenu">
+  @if (auth.current(); as state) { @if (launch()) {
+  <app-page-header
+    [title]="'Bonjour ' + state.user.firstName"
+    [description]="state.activeOrganization?.name ?? ''"
+  >
+    <a class="button primary" routerLink="/app/recherche">Nouvelle recherche</a>
+  </app-page-header>
+  <div class="summary-grid">
+    <app-stat-card
+      icon="credit-card"
+      label="Abonnement actuel"
+      [value]="billing.account()?.plan?.name ?? '—'"
+    />
+    <app-stat-card
+      icon="activity"
+      label="Lignes exportées dans la période"
+      [value]="rowsExported()+''"
+    />
+    <app-stat-card
+      icon="activity"
+      label="Crédits restants"
+      [value]="credits()?.remaining?.toString() ?? '—'"
+      [detail]="'Renouvellement ' + ((credits()?.renewsAt | date:'dd/MM/yyyy') ?? '—')"
+    />
+  </div>
+  <section class="surface setup-panel">
+    <h2>Dernières recherches</h2>
+    <ul>
+      @for(item of history();track item.id){
+      <li>
+        <a routerLink="/app/recherche" [queryParams]="{recherche:item.id}"
+          >{{item.createdAt | date:'short'}} · {{item.establishments}} établissements</a
+        >
+      </li>
+      } @empty{
+      <li>Aucune recherche pour le moment.</li>
+      }
+    </ul>
+    <a routerLink="/app/historique">Voir l’historique</a>
+    <a routerLink="/app/abonnement">Mon abonnement</a>
+  </section>
+  @if(billing.permits('CRM')){<pz-crm-dashboard />} } @else {
+  <app-page-header
+    [title]="'Bonjour ' + state.user.firstName"
+    description="Retrouvez votre organisation et les premières étapes de votre espace de prospection."
+  >
+    <a class="button secondary" routerLink="/app/profil">Voir mon profil</a>
+  </app-page-header>
+
+  <div class="summary-grid">
+    @if (state.activeOrganization; as organization) {
+    <app-stat-card
+      icon="building-2"
+      label="Organisation active"
+      [value]="organization.name"
+      [detail]="roles[organization.role]"
+    />
+    } @else {
+    <app-stat-card icon="building-2" label="Organisation active" value="Aucune organisation" />
+    }
+    <app-stat-card
+      icon="shield-check"
+      label="Adresse email"
+      [value]="state.user.emailVerifiedAt ? 'Vérifiée' : 'À vérifier'"
+      [detail]="state.user.email"
+    />
+    <app-stat-card
+      icon="user-round"
+      label="Profil"
+      [value]="state.user.firstName + ' ' + state.user.lastName"
+      [detail]="state.user.phone ?? 'Téléphone facultatif à compléter'"
+    />
+  </div>
+
+  <section class="surface setup-panel" aria-labelledby="demarrage">
+    <h2 id="demarrage">Bien démarrer</h2>
+    <ul>
+      <li>
+        <span><app-icon name="check" />Compte créé et adresse vérifiée</span
+        ><app-status-badge label="Terminé" tone="good" />
+      </li>
+      <li>
+        <span>Vérifier mes coordonnées</span><a routerLink="/app/profil">Modifier mon profil</a>
+      </li>
+      <li>
+        <span>Consulter les sessions ouvertes</span
+        ><a routerLink="/app/parametres" fragment="sessions">Gérer mes sessions</a>
+      </li>
+    </ul>
+  </section>
+
+  @if(billing.permits('CRM')){<pz-crm-dashboard />} @else if (billing.account()) {
+  <a class="button secondary" routerLink="/app/abonnement">Voir mon abonnement</a>
+  } } }
+</main>

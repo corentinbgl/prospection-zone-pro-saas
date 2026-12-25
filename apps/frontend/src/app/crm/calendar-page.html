@@ -1,0 +1,140 @@
+<header class="page-header">
+  <div>
+    <h1>{{remindersOnly?'Relances':'Calendrier commercial'}}</h1>
+    <p>
+      {{remindersOnly?'Retrouve les actions ouvertes et leur échéance.':'Rendez-vous, visites et
+      relances dans ton fuseau horaire.'}}
+    </p>
+  </div>
+</header>
+@if(issue()){
+<p role="alert" class="crm-error">{{issue()}}</p>
+}@if(info()){
+<p role="status" class="crm-info">{{info()}}</p>
+} @if(api.canEdit()){
+<div class="crm-actions">
+  @if(!remindersOnly){<button class="button primary" (click)="open('appointment')">
+    Nouveau rendez-vous</button
+  >}<button class="button secondary" (click)="open('reminder')">Nouvelle relance</button>
+</div>
+} @if(editor();as kind){<pz-crm-editor
+  [kind]="kind"
+  [prospectId]="prospect()"
+  [entry]="entry()"
+  [openedDate]="remindersOnly?null:activeDate()"
+  (saved)="saved()"
+  (closed)="close()"
+/>} @if(remindersOnly){ @for(group of grouped();track group.label){
+<section class="surface crm-panel">
+  <h2>{{group.label}} · {{group.rows.length}}</h2>
+  @for(r of group.rows;track r.id){
+  <article class="crm-item">
+    <h3>{{r.title}}</h3>
+    <p>{{r.prospectName}} · {{r.dueAt|date:'short'}} · {{r.kind}} · {{r.priority}}</p>
+    <p>
+      @if(r.contactName){Contact {{r.contactName}} · } Dernier échange
+      {{(r.lastContact|date:'short')??'–'}}
+    </p>
+    <div class="crm-actions">
+      @if(r.prospectId){<a class="button secondary" [routerLink]="['/app/prospects',r.prospectId]"
+        >Ouvrir la fiche et les coordonnées</a
+      >} @if(api.canEdit()){@if(r.phone){<a class="button secondary" [href]="'tel:'+r.phone"
+        >Appeler</a
+      >}<button class="button secondary" (click)="open('reminder',r)">Modifier ou reporter</button>
+      @if(r.status==='OPEN'){<button class="button primary" (click)="complete(r,'DONE')">
+        Marquer comme terminée</button
+      ><button class="button secondary" (click)="complete(r,'CANCELLED')">Annuler</button>}}
+    </div>
+  </article>
+  }@empty{
+  <p class="muted">Aucune relance dans cette catégorie.</p>
+  }
+</section>
+} }@else{
+<section class="surface crm-panel">
+  <div class="crm-actions">
+    <label
+      >Jour de référence<input type="date" [ngModel]="activeDate()" (ngModelChange)="dates($event)"
+    /></label>
+    <button class="button secondary" (click)="step(-1)">Précédent</button
+    ><button class="button secondary" (click)="step(1)">Suivant</button>
+    <button class="button secondary" (click)="view('day')" [attr.aria-pressed]="mode()==='day'">
+      Journée</button
+    ><button class="button secondary" (click)="view('week')" [attr.aria-pressed]="mode()==='week'">
+      Semaine
+    </button>
+    <button class="button secondary" (click)="view('month')" [attr.aria-pressed]="mode()==='month'">
+      Mois</button
+    ><button class="button secondary" (click)="view('list')" [attr.aria-pressed]="mode()==='list'">
+      Liste
+    </button>
+  </div>
+  <ng-template #appointment let-a
+    ><article
+      class="crm-event"
+      [class.visit]="a.type==='VISIT'"
+      [class.done]="a.status!=='SCHEDULED'"
+    >
+      <strong>{{a.title}}</strong>
+      <div>{{a.startsAt|date:'shortTime'}} – {{a.endsAt|date:'shortTime'}}</div>
+      <div>{{a.prospectName}} · {{a.status}}</div>
+      @if(a.address){<a [href]="map(a.address,'waze')" target="_blank" rel="noopener noreferrer"
+        >Waze</a
+      >
+      <a [href]="map(a.address,'maps')" target="_blank" rel="noopener noreferrer">Google Maps</a>}
+      @if(api.canEdit()){<button
+        class="button secondary"
+        type="button"
+        (click)="open('appointment',a)"
+      >
+        Modifier</button
+      >}
+    </article></ng-template
+  >
+  <ng-template #reminder let-r
+    ><article class="crm-event reminder" [class.done]="r.status!=='OPEN'">
+      <a [routerLink]="['/app/relances']" [queryParams]="{relance:r.id}">{{r.title}}</a>
+      <div>{{r.dueAt|date:'shortTime'}} · {{r.kind}}</div>
+    </article></ng-template
+  >
+  @if(mode()==='list'){ @for(day of days();track day.key){ @if(hasEvents(day.key)) {
+  <div class="crm-item">
+    <h3>{{day.date|date:'fullDate'}}</h3>
+    @for(t of routesFor(day.key);track t.id){
+    <article class="crm-event visit">
+      <a routerLink="/app/tournees" [queryParams]="{id:t.id}">Tournée · {{t.name}}</a>
+    </article>
+    } @for(a of feed().appointments;track a.id){@if(appointmentDay(a,day.key)){<ng-container
+      [ngTemplateOutlet]="appointment"
+      [ngTemplateOutletContext]="{$implicit:a}"
+    />}} @for(r of feed().reminders;track r.id){@if(reminderDay(r,day.key)){<ng-container
+      [ngTemplateOutlet]="reminder"
+      [ngTemplateOutletContext]="{$implicit:r}"
+    />}}
+  </div>
+  } } @if(!feed().appointments.length&&!feed().reminders.length&&!fieldRoutes().length){
+  <p>Aucun événement dans cette période.</p>
+  } }@else{
+  <div class="crm-table" role="region" aria-label="Grille du calendrier" tabindex="0">
+    <div [class.crm-calendar]="mode()!=='day'">
+      @for(day of days();track day.key){
+      <section class="crm-day">
+        <h3>{{day.date|date:'EEE d'}}</h3>
+        @for(t of routesFor(day.key);track t.id){
+        <article class="crm-event visit">
+          <a routerLink="/app/tournees" [queryParams]="{id:t.id}">Tournée · {{t.name}}</a>
+        </article>
+        } @for(a of feed().appointments;track a.id){@if(appointmentDay(a,day.key)){<ng-container
+          [ngTemplateOutlet]="appointment"
+          [ngTemplateOutletContext]="{$implicit:a}"
+        />}} @for(r of feed().reminders;track r.id){@if(reminderDay(r,day.key)){<ng-container
+          [ngTemplateOutlet]="reminder"
+          [ngTemplateOutletContext]="{$implicit:r}"
+        />}}
+      </section>
+      }
+    </div>
+  </div>
+  }
+</section>
+}

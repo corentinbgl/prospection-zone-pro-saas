@@ -1,0 +1,86 @@
+@if(failed()){
+<p role="alert">Les offres sont momentanément indisponibles.</p>
+} @else if(!data()){
+<p role="status">Chargement des offres…</p>
+} @if (!preview() && data()) {
+<div class="pricing-toolbar">
+  <div>
+    <h2>Les offres</h2>
+    <p>Les montants sont hors taxes. La facturation annuelle affiche le total facturé.</p>
+  </div>
+  <div class="segments" role="group" aria-label="Période de facturation">
+    <button type="button" [attr.aria-pressed]="period() === 'MONTH'" (click)="period.set('MONTH')">
+      Mensuel
+    </button>
+    <button type="button" [attr.aria-pressed]="period() === 'YEAR'" (click)="period.set('YEAR')">
+      Annuel
+    </button>
+  </div>
+</div>
+}
+<div class="pricing-grid">
+  @for (plan of plans(); track plan.code) {
+  <article class="surface plan" [class.featured]="plan.code==='PRO'">
+    <div class="plan-heading">
+      <h3>{{plan.name}}</h3>
+      @if (plan.code==='PRO') { <app-status-badge label="Offre mise en avant" tone="info" /> }
+    </div>
+    <p class="muted">{{plan.description}}</p>
+    <p class="plan-price">
+      <strong>{{amount(price(plan))}}</strong> @if (plan.code!=='DECOUVERTE') {
+      <span>HT / {{period()==='MONTH' ? 'mois' : 'an'}}</span> }
+    </p>
+    @if(period()==='YEAR' && savings(plan)>0) {
+    <p class="plan-availability">{{amount(savings(plan))}} d’économie par an</p>
+    }
+    <ul>
+      @for(point of points(plan);track point){
+      <li><app-icon name="check" />{{point}}</li>
+      }
+    </ul>
+  </article>
+  }
+</div>
+@if (!preview() && data()) {
+<section class="pricing-comparison" aria-labelledby="comparaison">
+  <h2 id="comparaison">Comparaison des offres</h2>
+  <div class="table-scroll" tabindex="0" role="region" aria-label="Comparatif des offres">
+    <table class="surface comparison">
+      <thead>
+        <tr>
+          <th scope="col">Fonction ou quota</th>
+          @for(plan of plans();track plan.code){
+          <th scope="col">{{plan.name}}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for(row of comparison;track row.key){
+        <tr>
+          <th scope="row">{{row.label}}</th>
+          @for(plan of plans();track plan.code){
+          <td>{{limit(plan,row.key)}}</td>
+          }
+        </tr>
+        } @for(feature of modules();track feature.code){
+        <tr>
+          <th scope="row">{{feature.label}}</th>
+          @for(plan of plans();track plan.code){
+          <td>
+            {{plan.features.includes(feature.code)?(feature.state==='AVAILABLE'?'Inclus':feature.state==='FUTURE'?'Prochainement':'Indisponible'):'—'}}
+          </td>
+          }
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+<div class="public-cta">
+  <div>
+    <h2>Découvrir Prospection Zone Pro</h2>
+    <p>Créez un compte Découverte pour commencer.</p>
+  </div>
+  <a class="button primary" routerLink="/inscription">Créer un compte</a>
+</div>
+}

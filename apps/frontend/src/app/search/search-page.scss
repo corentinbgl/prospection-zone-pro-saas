@@ -1,0 +1,235 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.panel {
+  padding: clamp(0.9rem, 2.2vw, 1.45rem);
+  min-width: 0;
+}
+.search-layout {
+  display: grid;
+  grid-template-columns: minmax(17rem, 0.9fr) minmax(0, 1.4fr);
+  gap: 1rem;
+  align-items: start;
+}
+.search-side,
+.search-form,
+.fields {
+  display: grid;
+  gap: 0.85rem;
+}
+.search-form .launch {
+  justify-self: start;
+}
+h2 {
+  margin: 0 0 0.45rem;
+  line-height: 1.24;
+  font-size: 1.2rem;
+}
+.description {
+  margin: 0.25rem 0 0.6rem;
+  font-size: 0.9rem;
+}
+.field-grid,
+.filter-row {
+  display: grid;
+  gap: 0.65rem;
+}
+.field-grid {
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+}
+.filter-row {
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  margin-block: 0.75rem;
+}
+label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  min-width: 0;
+}
+input:not([type='checkbox']),
+select {
+  font: inherit;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--surface);
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.5rem;
+  min-width: 0;
+  width: 100%;
+}
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+input[type='checkbox'] {
+  accent-color: var(--action);
+}
+details summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+details .fields {
+  margin-top: 0.75rem;
+}
+.actions,
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.section-header {
+  justify-content: space-between;
+}
+.chips,
+.suggestions,
+.history {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.chips button,
+.suggestions button,
+.history button,
+.copy {
+  color: var(--action);
+  font: inherit;
+}
+.chips button {
+  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: 2rem;
+  padding: 0.22rem 0.6rem;
+}
+.suggestions,
+.history {
+  max-height: 13rem;
+  overflow: auto;
+}
+.suggestions button,
+.history button {
+  padding: 0.5rem 0.65rem;
+  background: var(--surface);
+  text-align: left;
+  width: 100%;
+  border: 1px solid var(--line);
+}
+.history button[aria-current] {
+  background: var(--background);
+}
+.history span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.progress-panel,
+.progress-panel + .panel {
+  margin-top: 1rem;
+}
+.status {
+  margin: 0;
+  font-weight: 700;
+  color: var(--action);
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.6rem;
+}
+.stats div {
+  background: var(--background);
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.5rem;
+}
+.stats dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.stats dd {
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.coverage,
+.message,
+.notice {
+  margin-block: 0.65rem;
+  padding: 0.55rem 0.75rem;
+  background: #fff3da;
+  color: #663b08;
+  border-radius: 0.5rem;
+}
+.notice {
+  background: #e7f2ff;
+  color: #164a83;
+}
+.coverage ul {
+  margin-block: 0.2rem;
+  padding-inline-start: 1.15rem;
+}
+.selection,
+.export-details {
+  margin-block: 0.65rem;
+}
+.table-wrap {
+  overflow: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 56rem;
+  font-size: 0.85rem;
+  text-align: left;
+}
+th,
+td {
+  padding: 0.55rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+thead {
+  background: var(--background);
+}
+td small,
+th small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.copy {
+  display: block;
+  background: transparent;
+  padding: 0.1rem 0;
+  border: 0;
+  text-align: left;
+  text-decoration: underline;
+}
+.focus-row {
+  background: #e7f2ff;
+}
+.pagination {
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+:host ::ng-deep .business-map-handle span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  border: 3px solid #2868ae;
+  border-radius: 50%;
+}
+@media (max-width: 800px) {
+  .search-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

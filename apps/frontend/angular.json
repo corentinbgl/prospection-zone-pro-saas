@@ -16,6 +16,8 @@
             "index": "src/index.html",
             "tsConfig": "tsconfig.app.json",
             "styles": ["src/styles.scss"],
+            "allowedCommonJsDependencies": ["leaflet"],
+            "assets": [{ "glob": "**/*", "input": "public" }],
             "outputPath": "dist/frontend"
           },
           "configurations": {

@@ -1,0 +1,99 @@
+.billing-card {
+  padding: clamp(0.9rem, 3vw, 1.5rem);
+  margin-block: 1rem;
+  min-width: 0;
+}
+.billing-card h2,
+.billing-card h3 {
+  margin-top: 0;
+}
+.billing-status {
+  color: var(--action);
+  font-weight: 700;
+}
+.billing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  margin-block: 0.75rem;
+}
+.billing-metrics,
+.billing-quota-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.8rem;
+  margin-block: 1rem;
+}
+.billing-metrics > div,
+.billing-quota-grid > article,
+.billing-highlight {
+  border-radius: 0.65rem;
+  padding: 0.8rem;
+  background: var(--background);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.billing-metrics dt {
+  color: var(--muted);
+}
+.billing-metrics dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+.billing-features {
+  columns: 2;
+}
+.billing-features li {
+  break-inside: avoid;
+  margin-block: 0.35rem;
+}
+progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--action);
+  margin-block: 0.35rem;
+}
+.billing-error {
+  border: 1px solid var(--line);
+  border-inline-start: 0.25rem solid #b9543b;
+  padding: 0.75rem;
+}
+.billing-field {
+  display: grid;
+  gap: 0.3rem;
+  max-width: 30rem;
+  margin-block: 0.6rem;
+}
+.billing-field > input,
+.billing-field > select,
+.billing-field > textarea {
+  min-width: 0;
+  width: 100%;
+  padding: 0.55rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+}
+.billing-table {
+  max-width: 100%;
+  overflow: auto;
+}
+table {
+  width: 100%;
+  text-align: start;
+  border-collapse: collapse;
+}
+td,
+th {
+  padding: 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+@media (max-width: 640px) {
+  .billing-features {
+    columns: 1;
+  }
+}

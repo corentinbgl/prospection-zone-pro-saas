@@ -1,0 +1,121 @@
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+<div
+  class="workspace"
+  [class.collapsed]="collapsed()"
+  [class.mobile-open]="mobileOpen()"
+  [class.admin-workspace]="admin()"
+>
+  <aside class="workspace-sidebar" id="workspace-nav">
+    <div class="workspace-brand"><app-brand /></div>
+    <p class="workspace-space">{{ admin() ? 'Super administration' : 'Espace client' }}</p>
+    <nav [attr.aria-label]="admin() ? 'Navigation administrative' : 'Navigation client'">
+      @for (group of visibleGroups(); track group.title) {
+      <div class="nav-group">
+        <p>{{ group.title }}</p>
+        @for (item of group.items; track item.path) {
+        <a
+          [routerLink]="[admin() ? '/admin' : '/app', item.path]"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          [attr.aria-label]="item.label"
+          [title]="locked(item.path) ? 'Offre supérieure requise' : collapsed() ? item.label : ''"
+          (click)="closeNavigation(true)"
+        >
+          <app-icon [name]="item.icon" /><span>{{ item.label }}</span> @if(locked(item.path)){<span
+            aria-hidden="true"
+            >· Offre</span
+          >}
+        </a>
+        }
+      </div>
+      }
+    </nav>
+    @if (admin()) {
+    <a class="workspace-return" routerLink="/app/dashboard" aria-label="Retour à l’espace client">
+      <app-icon name="layout-dashboard" /><span>Retour à l’espace client</span>
+    </a>
+    }
+  </aside>
+
+  <div class="workspace-body">
+    <header class="workspace-topbar">
+      <div class="workspace-context">
+        <button
+          id="workspace-menu-toggle"
+          class="icon-button mobile-toggle"
+          type="button"
+          [attr.aria-label]="mobileOpen() ? 'Fermer le menu' : 'Ouvrir le menu de navigation'"
+          aria-controls="workspace-nav"
+          [attr.aria-expanded]="mobileOpen()"
+          (click)="toggleNavigation()"
+        >
+          <app-icon [name]="mobileOpen() ? 'x' : 'menu'" />
+        </button>
+        <button
+          class="icon-button desktop-toggle"
+          type="button"
+          aria-controls="workspace-nav"
+          [attr.aria-label]="collapsed() ? 'Déplier le menu' : 'Réduire le menu'"
+          [attr.aria-expanded]="!collapsed()"
+          (click)="collapsed.set(!collapsed())"
+        >
+          <app-icon name="menu" />
+        </button>
+        @if (admin()) {
+        <strong>Super administration</strong>
+        } @else if (auth.current()?.activeOrganization; as organization) {
+        <app-icon name="building-2" />
+        @if (organizations().length > 1) {
+        <select
+          class="org-select"
+          aria-label="Organisation active"
+          [disabled]="selecting()"
+          (change)="selectOrganization($event)"
+        >
+          @for (item of organizations(); track item.id) {
+          <option [value]="item.id" [selected]="item.id === organization.id">
+            {{ item.name }}
+          </option>
+          }
+        </select>
+        } @else {
+        <strong class="org-label" [title]="organization.name">{{ organization.name }}</strong>
+        } }
+      </div>
+      <div class="workspace-actions">
+        <app-theme-select [compact]="true" />
+        @if(!admin() && billing.permits('CRM')){<pz-crm-bell />} @if (auth.current(); as state) {
+        <details class="profile-menu">
+          <summary
+            aria-label="Menu du profil"
+            [title]="state.user.firstName + ' ' + state.user.lastName"
+          >
+            <span class="avatar" aria-hidden="true"
+              >{{ state.user.firstName.slice(0, 1) }}{{ state.user.lastName.slice(0, 1) }}</span
+            >
+            <app-icon name="chevron-down" />
+          </summary>
+          <div class="surface profile-popover">
+            <strong>{{ state.user.firstName }} {{ state.user.lastName }}</strong>
+            <a routerLink="/app/profil">Mon profil</a>
+            @if (state.user.globalRole === 'SUPER_ADMIN' && !admin()) {
+            <a routerLink="/admin/dashboard">Administration</a>
+            } @if (admin()) { <a routerLink="/app/dashboard">Retour à l’espace client</a> }
+            <app-logout-button />
+          </div>
+        </details>
+        }
+      </div>
+    </header>
+
+    <div class="workspace-content">
+      <app-breadcrumb
+        [root]="admin() ? '/admin/dashboard' : '/app/dashboard'"
+        [label]="admin() ? 'Administration' : 'Espace client'"
+        [current]="currentTitle()"
+      />
+      @if (error()) { <app-error-state [message]="error()" /> }
+      <ng-content />
+    </div>
+  </div>
+</div>

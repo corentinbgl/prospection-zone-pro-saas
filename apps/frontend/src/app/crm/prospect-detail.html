@@ -1,0 +1,371 @@
+<header class="page-header">
+  <div>
+    <h1>{{record()?.prospect?.name??'Fiche prospect'}}</h1>
+    @if(record();as data){
+    <p>SIRET {{data.prospect.siret}}</p>
+    }
+  </div>
+  <a class="button secondary" routerLink="/app/prospects">Mes prospects</a>
+</header>
+@if(issue()){
+<p role="alert" class="crm-error">{{issue()}}</p>
+} @if(info()){
+<p role="status" class="crm-info">{{info()}}</p>
+} @if(record();as data){
+<section class="surface crm-panel">
+  <h2>Identité administrative</h2>
+  @if(data.business;as b){
+  <p>
+    {{b.establishment.address??'Adresse indisponible'}} · {{b.establishment.communeName??'Commune
+    inconnue'}}
+  </p>
+  <p>
+    SIREN {{b.company.siren}} · {{b.establishment.activityLabel??b.establishment.naf??'Activité
+    inconnue'}} · Effectif {{b.establishment.workforce??'inconnu'}}
+  </p>
+  @if(b.officers.length){
+  <ul>
+    @for(o of b.officers;track $index){
+    <li>{{o.firstName}} {{o.lastName}} · {{o.role}}</li>
+    }
+  </ul>
+  }
+  <div class="crm-actions">
+    <a class="button secondary" [routerLink]="['/app/entreprises',data.prospect.siret]"
+      >Voir la fiche publique</a
+    >
+    @if(api.canEdit() && billing.permits('ROUTES')){
+    <a
+      class="button secondary"
+      routerLink="/app/tournees"
+      [queryParams]="{prospect:data.prospect.id}"
+      >Créer une tournée</a
+    >
+    } @if(billing.permits('GPS') && data.prospect.status!=='DO_NOT_CONTACT' &&
+    data.prospect.status!=='ARCHIVED'){ @if(b.establishment.address;as address){<a
+      class="button secondary"
+      [href]="location(address,'waze')"
+      target="_blank"
+      rel="noopener noreferrer"
+      >Waze</a
+    ><a
+      class="button secondary"
+      [href]="location(address,'maps')"
+      target="_blank"
+      rel="noopener noreferrer"
+      >Google Maps</a
+    >}}
+  </div>
+  }@else{
+  <p>Fiche publique actuellement indisponible. Les données commerciales restent accessibles.</p>
+  }
+</section>
+<section class="surface crm-panel">
+  <h2>Informations commerciales</h2>
+  <p>
+    {{reference()?.prospectLabels?.[data.prospect.status]}} · Priorité
+    {{priorities[data.prospect.priority]}}
+  </p>
+  <p>
+    Dernier contact {{(data.prospect.lastContact|date:'short')??'–'}} · Prochaine action
+    {{(data.prospect.nextAction|date:'short')??'–'}}
+  </p>
+  @if(api.canEdit()){
+  <form (ngSubmit)="update()">
+    <div class="crm-fields">
+      <label
+        >Statut commercial<select
+          name="status"
+          [(ngModel)]="status"
+          [disabled]="data.prospect.status==='DO_NOT_CONTACT'"
+        >
+          @for(s of reference()?.prospectLabels|keyvalue;track
+          s.key){@if(s.key!=='DO_NOT_CONTACT'||data.prospect.status===s.key){
+          <option [value]="s.key">{{s.value}}</option>
+          }}
+        </select></label
+      >
+      <label
+        >Priorité<select name="priority" [(ngModel)]="priority">
+          <option value="LOW">Basse</option>
+          <option value="NORMAL">Normale</option>
+          <option value="HIGH">Haute</option>
+        </select></label
+      >
+      <label
+        >Responsable<select
+          name="responsible"
+          [(ngModel)]="responsible"
+          [disabled]="!api.canAssign()"
+        >
+          <option value="">Sans responsable</option>
+          @for(member of members();track member.id){
+          <option [value]="member.id">{{member.name}}</option>
+          }
+        </select></label
+      >
+      <label>Prochaine action<input name="next" type="datetime-local" [(ngModel)]="next" /></label>
+    </div>
+    <div class="crm-actions">
+      <button class="button primary" [disabled]="pending()">Enregistrer le prospect</button>
+      @if(data.prospect.status!=='ARCHIVED') {<button
+        class="button secondary"
+        type="button"
+        (click)="status='ARCHIVED';update()"
+        [disabled]="pending()"
+      >
+        Archiver</button
+      >} @if(api.canManage() && data.prospect.status==='ARCHIVED'){<button
+        type="button"
+        class="button secondary"
+        (click)="erase()"
+      >
+        Supprimer les données commerciales</button
+      >}
+    </div>
+  </form>
+  }
+  <div class="crm-actions">
+    @for(item of data.prospect.lists;track item.id){<span
+      >{{item.name}} @if(api.canEdit()){<button
+        class="button secondary"
+        (click)="membership('REMOVE',item.id)"
+        [attr.aria-label]="'Retirer de '+item.name"
+      >
+        ×</button
+      >}</span
+    >}
+  </div>
+  @if(api.canEdit()){
+  <div class="crm-actions">
+    <label
+      >Ajouter à une liste<select [(ngModel)]="list">
+        <option value="">Choisir</option>
+        @for(item of lists();track item.id){
+        <option [value]="item.id">{{item.name}}</option>
+        }
+      </select></label
+    ><button
+      class="button secondary"
+      [disabled]="!list||pending()"
+      (click)="membership('ADD',list)"
+    >
+      Ajouter à la liste
+    </button>
+  </div>
+  }
+</section>
+<section class="surface crm-panel">
+  <h2>Contacts</h2>
+  @for(c of data.contacts;track c.id){
+  <article class="crm-item">
+    <h3>{{c.firstName}} {{c.lastName}} @if(c.primary){<small>· Principal</small>}</h3>
+    <p>
+      {{c.jobTitle}} · {{c.source}} @if(c.verifiedOn){· Vérifié le
+      {{c.verifiedOn|date:'shortDate'}}}
+    </p>
+    <div class="crm-actions">
+      @if(c.phone && !c.phoneBlocked && data.prospect.publicAvailable && api.canEdit() &&
+      data.prospect.status!=='ARCHIVED'){<a class="button secondary" [href]="'tel:'+c.phone"
+        >Appeler {{c.phone}}</a
+      ><button type="button" class="button secondary" (click)="copy(c.phone)">
+        Copier le téléphone</button
+      >}@else{<span>Téléphone {{c.phoneBlocked?'bloqué':'indisponible'}}</span>} @if(c.email &&
+      !c.emailBlocked && data.prospect.publicAvailable && api.canEdit() &&
+      data.prospect.status!=='ARCHIVED'){<a class="button secondary" [href]="'mailto:'+c.email"
+        >Écrire à {{c.email}}</a
+      ><button type="button" class="button secondary" (click)="copy(c.email)">Copier l’email</button
+      >}@else{<span>Email {{c.emailBlocked?'bloqué':'indisponible'}}</span>}
+      @if(api.canEdit()){<button class="button secondary" (click)="openContact(c)">
+        Modifier le contact</button
+      >}
+    </div>
+  </article>
+  }@empty{
+  <p>Aucun contact renseigné.</p>
+  } @if(api.canEdit()){
+  <div class="crm-actions">
+    <button class="button primary" (click)="openContact()">Ajouter un contact</button
+    ><a class="button secondary" [routerLink]="['/app/phoning']" [queryParams]="{selections:id}"
+      >Enregistrer un appel via le phoning</a
+    >
+  </div>
+  } @if(contactOpen&&api.canEdit()){
+  <form (ngSubmit)="saveContact()" class="crm-panel">
+    <div class="crm-fields">
+      <label>Prénom<input name="firstName" [(ngModel)]="contact.firstName" /></label
+      ><label>Nom du contact<input name="lastName" [(ngModel)]="contact.lastName" /></label
+      ><label>Fonction<input name="job" [(ngModel)]="contact.jobTitle" /></label>
+      <label
+        >Téléphone professionnel<input type="tel" name="phone" [(ngModel)]="contact.phone" /></label
+      ><label
+        >Email professionnel<input type="email" name="email" [(ngModel)]="contact.email"
+      /></label>
+      <label>Source des coordonnées<input name="source" [(ngModel)]="contact.source" /></label
+      ><label
+        >Date de vérification<input type="date" name="verified" [(ngModel)]="contact.verifiedOn"
+      /></label>
+      <label
+        >Statut<select name="contactStatus" [(ngModel)]="contact.status">
+          <option value="ACTIVE">Actif</option>
+          <option value="WRONG_NUMBER">Numéro incorrect</option>
+          <option value="INACTIVE">Inactif</option>
+        </select></label
+      >
+      <label class="check"
+        ><input type="checkbox" name="primary" [(ngModel)]="contact.primary" /> Contact
+        principal</label
+      >
+    </div>
+    <div class="crm-actions">
+      <button class="button primary" [disabled]="pending()">Enregistrer le contact</button
+      ><button type="button" class="button secondary" (click)="contactOpen=false">Annuler</button>
+    </div>
+  </form>
+  }
+</section>
+<section class="surface crm-panel">
+  <h2>Notes commerciales</h2>
+  @for(item of data.notes;track item.id){
+  <article class="crm-item">
+    <p>{{item.content}}</p>
+    <small>{{item.author}} · {{item.createdAt|date:'short'}}</small
+    >@if(api.canManage()||item.authorId===api.auth.current()?.user?.id){
+    <div class="crm-actions">
+      <button class="button secondary" (click)="noteId=item.id;noteText=item.content">
+        Modifier la note</button
+      ><button class="button secondary" (click)="removeNote(item.id)">Supprimer la note</button>
+    </div>
+    }
+  </article>
+  } @if(api.canEdit()){
+  <form (ngSubmit)="saveNote()">
+    <label class="crm-field"
+      >Contenu de la note<textarea
+        name="note"
+        [(ngModel)]="noteText"
+        maxlength="8000"
+        required
+      ></textarea></label
+    ><button class="button primary" [disabled]="pending()">
+      {{noteId?'Enregistrer la note':'Ajouter la note'}}
+    </button>
+  </form>
+  }
+</section>
+<section class="surface crm-panel">
+  <h2>Rendez-vous, relances et opportunités</h2>
+  @if(api.canEdit()){
+  <div class="crm-actions">
+    <button
+      class="button secondary"
+      (click)="editEvent('appointment')"
+      [disabled]="!data.prospect.publicAvailable||data.prospect.status==='DO_NOT_CONTACT'||data.prospect.status==='ARCHIVED'"
+    >
+      Prendre un rendez-vous</button
+    ><button class="button secondary" (click)="editEvent('reminder')">Créer une relance</button
+    ><button class="button secondary" (click)="editEvent('opportunity')">
+      Créer une opportunité
+    </button>
+  </div>
+  } @for(a of data.appointments;track a.id){
+  <div class="crm-item">
+    {{a.title}} · {{a.startsAt|date:'short'}} · {{a.status}} @if(api.canEdit()){<button
+      class="button secondary"
+      (click)="editEvent('appointment',a)"
+    >
+      Modifier le rendez-vous</button
+    ><button class="button secondary" (click)="editEvent('reminder',undefined,a.title)">
+      Relancer après le rendez-vous</button
+    >}
+  </div>
+  } @for(r of data.reminders;track r.id){
+  <div class="crm-item">
+    {{r.title}} · {{r.dueAt|date:'short'}} · {{r.status}} @if(api.canEdit()){<button
+      class="button secondary"
+      (click)="editEvent('reminder',r)"
+    >
+      Modifier la relance</button
+    >}
+  </div>
+  } @for(o of data.opportunities;track o.id){
+  <div class="crm-item">
+    {{o.title}} · {{reference()?.opportunityLabels?.[o.status]}} @if(o.estimate!==null){· Estimé
+    {{o.estimate/100|currency:'EUR'}}}@if(o.finalAmount!==null){· Signé
+    {{o.finalAmount/100|currency:'EUR'}}} @if(api.canEdit()){<button
+      class="button secondary"
+      (click)="editEvent('opportunity',o)"
+    >
+      Modifier l’opportunité</button
+    ><button class="button secondary" (click)="editEvent('reminder',undefined,o.title)">
+      Relancer</button
+    >}
+  </div>
+  } @if(editor();as kind){<pz-crm-editor
+    [kind]="kind"
+    [prospectId]="id"
+    [entry]="entry()"
+    [initialTitle]="editorTitle()"
+    [contactOptions]="contacts()"
+    [address]="data.prospect.address"
+    (saved)="eventSaved()"
+    (closed)="editor.set(null)"
+  />}
+</section>
+<section class="surface crm-panel">
+  <h2>Historique commercial</h2>
+  <ul class="crm-timeline">
+    @for(item of data.activity;track item.id){
+    <li>
+      {{item.happenedAt|date:'short'}} · {{item.author}} · {{item.kind === 'PHONE_UNAVAILABLE' ?
+      'Numéro incorrect ou introuvable' : item.kind}} @if(item.details['note'];as note){· {{note}}}
+      @if(item.details['to'];as state){→ {{state}}}@if(item.details['outcome'];as outcome){·
+      {{outcome}}}
+    </li>
+    }@empty{
+    <li>Aucun événement.</li>
+    }
+  </ul>
+  @for(call of data.calls;track call.id){@if(call.note){
+  <article class="crm-item">
+    <small>Appel du {{call.calledAt|date:'short'}}</small>
+    <p>{{call.note}}</p>
+  </article>
+  }}
+</section>
+<section class="surface crm-panel">
+  <h2>Opposition à la prospection</h2>
+  @for(item of data.suppressions;track item.id){
+  <p>
+    {{item.channel}} · {{item.contact?'Coordonnée du contact':'Prospect entier'}}
+    @if(api.canManage()){<button class="button secondary" (click)="correct(item.id)">
+      Corriger l’opposition</button
+    >}
+  </p>
+  } @if(api.canEdit()){
+  <form (ngSubmit)="oppose()">
+    <div class="crm-fields">
+      <label
+        >Périmètre<select name="opcontact" [(ngModel)]="suppressionContact">
+          <option value="">Prospect entier</option>
+          @for(c of contacts();track c.id){
+          <option [value]="c.id">{{c.label}}</option>
+          }
+        </select></label
+      >
+      <label
+        >Canal<select name="channel" [(ngModel)]="channel">
+          <option value="ALL">Tous les canaux</option>
+          <option value="PHONE">Téléphone</option>
+          <option value="EMAIL">Email</option>
+        </select></label
+      >
+      <label
+        >Motif de l’opposition<input name="reason" [(ngModel)]="reason" maxlength="500" required
+      /></label>
+    </div>
+    <button class="button secondary" [disabled]="pending()">Enregistrer l’opposition</button>
+  </form>
+  }
+</section>
+}

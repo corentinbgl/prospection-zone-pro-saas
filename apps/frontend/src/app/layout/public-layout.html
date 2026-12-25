@@ -1,0 +1,92 @@
+<a class="skip-link" href="#contenu">Aller au contenu</a>
+<header class="public-header">
+  <div class="public-header-inner">
+    <app-brand />
+    <button
+      type="button"
+      id="public-menu-toggle"
+      class="icon-button public-toggle"
+      aria-controls="public-nav"
+      [attr.aria-label]="menu() ? 'Fermer le menu' : 'Ouvrir le menu'"
+      [attr.aria-expanded]="menu()"
+      (click)="menu.set(!menu())"
+    >
+      <app-icon [name]="menu() ? 'x' : 'menu'" />
+    </button>
+    <div id="public-nav" class="public-navigation" [class.open]="menu()">
+      <nav aria-label="Navigation principale">
+        <a
+          routerLink="/"
+          routerLinkActive="current"
+          [routerLinkActiveOptions]="{exact: true}"
+          ariaCurrentWhenActive="page"
+          (click)="closeMenu()"
+          >Accueil</a
+        >
+        <a
+          routerLink="/fonctionnalites"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          (click)="closeMenu()"
+          >Fonctionnalités</a
+        >
+        <a
+          routerLink="/solutions"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          (click)="closeMenu()"
+          >Solutions</a
+        >
+        <a
+          routerLink="/tarifs"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          (click)="closeMenu()"
+          >Tarifs</a
+        >
+        <a
+          routerLink="/contact"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          (click)="closeMenu()"
+          >Contact</a
+        >
+      </nav>
+      <div class="public-actions">
+        @if (auth.current()) {
+        <a class="button primary" routerLink="/app/dashboard" (click)="closeMenu()">Mon espace</a>
+        <app-logout-button />
+        } @else {
+        <a class="button quiet" routerLink="/connexion" (click)="closeMenu()">Connexion</a>
+        <a class="button primary" routerLink="/inscription" (click)="closeMenu()"
+          >Créer un compte</a
+        >
+        }
+      </div>
+    </div>
+  </div>
+</header>
+<router-outlet />
+<footer class="public-footer">
+  <div class="site-container footer-grid">
+    <div>
+      <app-brand />
+      <p>Prospectez mieux. Déplacez-vous moins.</p>
+    </div>
+    <nav aria-label="Informations produit">
+      <h2>Produit</h2>
+      <a routerLink="/demonstration">Démonstration</a>
+      <a routerLink="/a-propos">À propos</a>
+      <a routerLink="/aide">Aide</a>
+      <a routerLink="/etat">État du service</a>
+    </nav>
+    <nav aria-label="Informations juridiques">
+      <h2>Informations légales</h2>
+      <a routerLink="/mentions-legales">Mentions légales</a>
+      <a routerLink="/cgu">Conditions d’utilisation</a>
+      <a routerLink="/cgv">Conditions de vente</a>
+      <a routerLink="/confidentialite">Confidentialité</a>
+    </nav>
+    <app-theme-select />
+  </div>
+</footer>

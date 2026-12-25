@@ -9,7 +9,7 @@ import { Subject, catchError, map, of, startWith, switchMap } from 'rxjs';
 type ConnectionState = 'loading' | 'connected' | 'database-down' | 'unreachable';
 
 @Component({
-  selector: 'app-root',
+  selector: 'app-health-page',
   standalone: true,
   imports: [MatButtonModule, MatCardModule],
   templateUrl: './app.html',

@@ -1,0 +1,35 @@
+<main class="page workspace-page" id="contenu">
+  <app-page-header title="Mon profil" description="Mettez à jour vos coordonnées personnelles." />
+  <mat-card appearance="outlined" class="form-card">
+    @if (user; as profile) {
+    <p class="muted">{{ profile.email }}</p>
+    } @if (organization(); as active) {
+    <p>Organisation active <strong>{{ active.name }}</strong></p>
+    }
+    <form class="form-stack" [formGroup]="form" (ngSubmit)="save()">
+      <div class="field-pair">
+        <mat-form-field appearance="outline">
+          <mat-label>Prénom</mat-label>
+          <input matInput formControlName="firstName" autocomplete="given-name" />
+          <mat-error>Saisissez votre prénom (100 caractères maximum).</mat-error>
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Nom</mat-label>
+          <input matInput formControlName="lastName" autocomplete="family-name" />
+          <mat-error>Saisissez votre nom (100 caractères maximum).</mat-error>
+        </mat-form-field>
+      </div>
+      <mat-form-field appearance="outline">
+        <mat-label>Téléphone (facultatif)</mat-label>
+        <input matInput formControlName="phone" type="tel" autocomplete="tel" />
+        <mat-error>Saisissez un numéro de téléphone valide.</mat-error>
+      </mat-form-field>
+      @if (error()) {
+      <app-error-state [message]="error()" />
+      } @if (notice()) {
+      <app-notification-toast [message]="notice()" />
+      }
+      <button matButton="filled" type="submit" [disabled]="pending()">Enregistrer le profil</button>
+    </form>
+  </mat-card>
+</main>

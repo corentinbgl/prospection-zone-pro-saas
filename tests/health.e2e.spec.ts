@@ -5,7 +5,7 @@ test('affiche la réponse PostgreSQL transmise par le proxy Angular', async ({ p
     (response) => new URL(response.url()).pathname === '/api/health',
   );
 
-  await page.goto('/');
+  await page.goto('/etat');
 
   const health = await healthRequest;
   expect(health.ok()).toBe(true);

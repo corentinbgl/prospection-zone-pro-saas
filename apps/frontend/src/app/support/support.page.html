@@ -1,0 +1,166 @@
+<main class="workspace-page" id="contenu">
+  <app-page-header [title]="support.admin ? 'Tickets de support' : 'Support'">
+    @if (!support.admin) {
+    <button
+      type="button"
+      class="button primary"
+      [disabled]="support.busy()"
+      (click)="support.create()"
+    >
+      Nouveau ticket
+    </button>
+    }
+    <button
+      class="button secondary"
+      type="button"
+      [disabled]="support.busy()"
+      (click)="support.refresh()"
+    >
+      Actualiser
+    </button>
+  </app-page-header>
+  @if (support.error()) {
+  <p role="alert">{{ support.error() }}</p>
+  }
+  <div class="support-layout">
+    <section class="surface inbox" aria-label="Liste des tickets">
+      <label>
+        Statut
+        <select
+          [ngModel]="support.status()"
+          (ngModelChange)="support.refresh(1, $event)"
+          [disabled]="support.busy()"
+        >
+          <option value="">Tous les tickets</option>
+          <option value="OPEN">À traiter</option>
+          <option value="ANSWERED">Répondu</option>
+          <option value="CLOSED">Fermé</option>
+        </select>
+      </label>
+      @for (ticket of support.list().items; track ticket.id) {
+      <button
+        class="ticket"
+        type="button"
+        [disabled]="support.busy()"
+        [attr.aria-pressed]="support.selected()?.id === ticket.id"
+        (click)="support.open(ticket.id)"
+      >
+        <span>
+          <small>#{{ ticket.number }} · {{ ticket.updatedAt | date: 'short' }}</small>
+          <app-status-badge
+            [label]="labels[ticket.status]"
+            [tone]="ticket.status === 'OPEN' ? 'warning' : 'neutral'"
+          />
+        </span>
+        <strong>{{ ticket.subject }}</strong>
+        @if (support.admin) {
+        <small>{{ ticket.organization }} · {{ ticket.requester }}</small>
+        }
+      </button>
+      } @empty { @if (!support.busy() && !support.error()) {
+      <p class="muted">Aucun ticket pour ce filtre.</p>
+      } } @if (support.page() > 1 || support.list().hasMore) {
+      <div class="actions">
+        <button
+          type="button"
+          class="button secondary"
+          [disabled]="support.busy() || support.page() === 1"
+          (click)="support.refresh(support.page() - 1)"
+        >
+          Précédent
+        </button>
+        <button
+          type="button"
+          class="button secondary"
+          [disabled]="support.busy() || !support.list().hasMore"
+          (click)="support.refresh(support.page() + 1)"
+        >
+          Suivant
+        </button>
+      </div>
+      }
+    </section>
+    <section class="surface conversation" aria-label="Conversation">
+      @if (support.selected(); as ticket) {
+      <div class="actions">
+        <app-status-badge [label]="labels[ticket.status]" />
+        <button
+          type="button"
+          class="button secondary"
+          [disabled]="support.busy()"
+          (click)="support.send(ticket.status === 'CLOSED' ? 'OPEN' : 'CLOSED')"
+        >
+          {{ ticket.status === 'CLOSED' ? 'Rouvrir le ticket' : 'Fermer le ticket' }}
+        </button>
+      </div>
+      <h2>#{{ ticket.number }} · {{ ticket.subject }}</h2>
+      @if (support.admin) {
+      <p class="muted">{{ ticket.organization }} · {{ ticket.requester }}</p>
+      } @for (message of ticket.messages; track message.id) {
+      <article [class.agent]="message.fromSupport">
+        <strong>{{ message.fromSupport ? 'Support' : support.admin ? 'Client' : 'Vous' }}</strong>
+        <small>{{ message.createdAt | date: 'short' }}</small>
+        <p>{{ message.body }}</p>
+      </article>
+      } } @else if (support.creating()) {
+      <h2>Nouveau ticket</h2>
+      } @else {
+      <p class="muted">Sélectionnez un ticket pour lire la conversation.</p>
+      } @if (support.creating() || (support.selected() && support.selected()?.status !== 'CLOSED'))
+      {
+      <form (ngSubmit)="support.send()">
+        @if (support.creating()) {
+        <label
+          >Sujet
+          <input
+            name="subject"
+            required
+            maxlength="140"
+            [(ngModel)]="support.subject"
+            [disabled]="support.busy()"
+          />
+        </label>
+        }
+        <label
+          >{{ support.creating() ? 'Message' : 'Réponse' }}
+          <textarea
+            name="body"
+            required
+            maxlength="4000"
+            rows="5"
+            [(ngModel)]="support.body"
+            [disabled]="support.busy()"
+          ></textarea>
+        </label>
+        <div class="actions">
+          <button
+            type="submit"
+            class="button primary"
+            [disabled]="support.busy() || !support.body.trim() || (support.creating() && !support.subject.trim())"
+          >
+            {{ support.creating() ? 'Envoyer le ticket' : 'Envoyer la réponse' }}
+          </button>
+          @if (support.creating()) {
+          <button
+            type="button"
+            class="button secondary"
+            [disabled]="support.busy()"
+            (click)="support.reset()"
+          >
+            Annuler
+          </button>
+          }
+        </div>
+      </form>
+      }
+    </section>
+  </div>
+  @if (!support.admin) {
+  <nav class="form-links" aria-label="Autres moyens d’assistance">
+    <a routerLink="/aide">Consulter l’aide</a>
+    @if (support.email(); as email) {
+    <a [href]="'mailto:' + email">{{ email }}</a>
+    }
+  </nav>
+  }
+</main>

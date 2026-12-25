@@ -1,0 +1,630 @@
+<header class="page-header">
+  <div>
+    <h1>
+      {{ mode()==='field' ? 'Mode terrain' : mode()==='edit' ? 'Préparer une tournée' :
+      mode()==='detail' ? detail()?.name : 'Mes tournées' }}
+    </h1>
+    @if(quota(); as q){
+    <p>
+      {{q.used}} / {{q.limit ?? '∞'}} tournées optimisées utilisées
+      <a routerLink="/app/abonnement">Mon abonnement</a>
+    </p>
+    }
+  </div>
+  @if(mode()==='list'){<button
+    type="button"
+    class="button primary"
+    [disabled]="busy()"
+    (click)="create()"
+  >
+    Créer une tournée</button
+  >} @else {<button class="button secondary" type="button" (click)="back()">Mes tournées</button>}
+</header>
+@if(issue()){
+<p role="alert" class="route-alert">{{issue()}}</p>
+} @if(info()){
+<p role="status" class="route-info">{{info()}}</p>
+} @if(mode()==='list'){ @for(group of categories;track group.key){
+<section class="surface route-panel">
+  <h2>{{group.label}}</h2>
+  @for(row of category(group.key);track row.id){
+  <article class="route-row">
+    <div>
+      <h3>{{row.name}}</h3>
+      <p>
+        {{row.date | date:'dd/MM/yyyy':'UTC'}} · {{labels[row.status]}} · {{row.done}} /
+        {{row.planned}} visites @if(row.meters!==null){· {{row.meters/1000 | number:'1.0-1'}} km ·
+        {{row.driveSeconds!/60 | number:'1.0-0'}} min de conduite}
+      </p>
+    </div>
+    <div class="route-actions">
+      <button class="button secondary" (click)="open(row.id)">Consulter</button>
+      @if(row.status==='PLANNED'){<button
+        class="button primary"
+        [disabled]="busy()"
+        (click)="action('start',row.id)"
+      >
+        Démarrer</button
+      >} @if(row.status==='PAUSED'){<button
+        class="button primary"
+        [disabled]="busy()"
+        (click)="action('resume',row.id)"
+      >
+        Reprendre</button
+      >} @if(row.status==='ACTIVE'){<button
+        class="button primary"
+        [disabled]="busy()"
+        (click)="open(row.id,'field')"
+      >
+        Continuer</button
+      >}
+    </div>
+  </article>
+  }@empty{
+  <p>Aucune tournée.</p>
+  }
+</section>
+} } @if(mode()==='edit'){
+<nav class="route-actions route-steps" aria-label="Étapes de préparation">
+  <button
+    class="button secondary"
+    (click)="section=1"
+    [attr.aria-current]="section===1?'step':null"
+  >
+    1. Choisir les prospects
+  </button>
+  <button
+    class="button secondary"
+    (click)="section=2"
+    [attr.aria-current]="section===2?'step':null"
+  >
+    2. Organiser la journée
+  </button>
+</nav>
+@if(section===1){
+<section class="surface route-panel">
+  <h2>Choisir les prospects</h2>
+  <p>{{count()}} prospects dans les sources sélectionnées, avant déduplication et vérification.</p>
+  <div class="route-options">
+    @for(list of lists();track list.id){
+    <label
+      ><input
+        type="checkbox"
+        [checked]="input.listIds.includes(list.id)"
+        (change)="toggle('listIds',list.id)"
+      />
+      {{list.name}} · {{list.size}} prospects</label
+    >
+    }@empty{
+    <p>Aucune liste. <a routerLink="/app/listes">Créer une liste</a></p>
+    }
+  </div>
+  <details [open]="input.prospectIds.length>0">
+    <summary>Sélection individuelle</summary>
+    <div class="route-actions">
+      <label>Rechercher un prospect<input type="search" [(ngModel)]="prospectQuery" /></label>
+      <button type="button" class="button secondary" (click)="findProspects()">Rechercher</button>
+    </div>
+    <div class="route-options">
+      @for(row of prospects();track row.id){<label
+        ><input
+          type="checkbox"
+          [checked]="input.prospectIds.includes(row.id)"
+          (change)="toggle('prospectIds',row.id)"
+        />
+        {{row.name ?? row.siret}}</label
+      >}
+    </div>
+  </details>
+  <div class="route-actions">
+    <button class="button primary" (click)="section=2">Organiser la journée</button>
+  </div>
+</section>
+} @else {
+<section class="surface route-panel">
+  <h2>Organiser la journée</h2>
+  <div class="route-grid">
+    <label>Nom de la tournée<input [(ngModel)]="input.name" maxlength="120" /></label>
+    <label>Date<input type="date" [(ngModel)]="input.date" (change)="changeDate()" /></label>
+    <label>Début<input type="time" [(ngModel)]="input.startTime" /></label>
+    <label>Fin<input type="time" [(ngModel)]="input.endTime" /></label>
+    <label
+      >Durée moyenne par visite (min)<input
+        type="number"
+        min="5"
+        max="180"
+        [(ngModel)]="input.visitMinutes"
+    /></label>
+    <label
+      >Début de pause<input
+        type="time"
+        [(ngModel)]="input.breakStart"
+        (change)="input.breakLatest=input.breakStart"
+    /></label>
+    <label
+      >Pause (min)<input type="number" min="0" max="180" [(ngModel)]="input.breakMinutes"
+    /></label>
+  </div>
+  <div class="route-actions">
+    <label
+      >Adresse de départ<input
+        [(ngModel)]="input.start.label"
+        (ngModelChange)="input.start.lat=0;input.start.lon=0"
+    /></label>
+    <button
+      class="button secondary"
+      (click)="findAddress('start',input.start.label)"
+      [disabled]="busy()||input.start.label.length<4"
+    >
+      Vérifier le départ
+    </button>
+  </div>
+  <details>
+    <summary>Coordonnées de départ vérifiées</summary>
+    <div class="route-grid">
+      <label
+        >Latitude de départ<input type="number" step="any" [(ngModel)]="input.start.lat"
+      /></label>
+      <label
+        >Longitude de départ<input type="number" step="any" [(ngModel)]="input.start.lon"
+      /></label>
+    </div>
+  </details>
+  <label class="route-check"
+    ><input type="checkbox" [(ngModel)]="input.returns" (change)="ensureEnd()" /> Retour au point de
+    départ</label
+  >
+  @if(!input.returns && input.end;as end){
+  <div class="route-actions">
+    <label
+      >Adresse d’arrivée<input [(ngModel)]="end.label" (ngModelChange)="end.lat=0;end.lon=0"
+    /></label>
+    <button
+      class="button secondary"
+      (click)="findAddress('end',end.label)"
+      [disabled]="busy()||end.label.length<4"
+    >
+      Vérifier l’arrivée
+    </button>
+  </div>
+  <details>
+    <summary>Coordonnées d’arrivée vérifiées</summary>
+    <div class="route-grid">
+      <label>Latitude d’arrivée<input type="number" step="any" [(ngModel)]="end.lat" /></label>
+      <label>Longitude d’arrivée<input type="number" step="any" [(ngModel)]="end.lon" /></label>
+    </div>
+  </details>
+  } @if(suggestions().length){
+  <ul class="route-addresses" aria-label="Résultats de géocodage">
+    @for(address of suggestions();track address.label){
+    <li>
+      <button class="button secondary" (click)="chooseAddress(address)">
+        {{address.label}} · numéro vérifié
+      </button>
+    </li>
+    }
+  </ul>
+  }
+  <h3>Rendez-vous fixes</h3>
+  <div class="route-options">
+    @for(appointment of appointments();track appointment.id){
+    <label
+      ><input
+        type="checkbox"
+        [checked]="input.appointmentIds.includes(appointment.id)"
+        (change)="toggle('appointmentIds',appointment.id)"
+      />
+      {{appointment.title}} · {{appointment.start | date:'HH:mm'}}–{{appointment.end |
+      date:'HH:mm'}} @if(appointment.address){· {{appointment.address}}}</label
+    >
+    }@empty{
+    <p>Aucun rendez-vous prévu pour cette journée.</p>
+    }
+  </div>
+  <details>
+    <summary>Options avancées</summary>
+    <p>
+      Jusqu’à {{options().candidateLimit}} prospects présélectionnés selon leur priorité CRM, leurs
+      relances et leur proximité.
+    </p>
+    @if (options().avoidTolls) {<label class="route-check"
+      ><input type="checkbox" [(ngModel)]="input.avoidTolls" /> Éviter les péages</label
+    >}
+    <div class="route-grid">
+      <label
+        >Nombre maximal de visites<input
+          type="number"
+          min="1"
+          max="45"
+          [(ngModel)]="input.maxVisits"
+      /></label>
+      <label
+        >Marge avant chaque visite (min)<input
+          type="number"
+          min="0"
+          max="60"
+          [(ngModel)]="input.marginMinutes"
+      /></label>
+      <label
+        >Dernier début possible de pause<input type="time" [(ngModel)]="input.breakLatest"
+      /></label>
+    </div>
+  </details>
+  <label class="route-check"
+    ><input type="checkbox" [(ngModel)]="saveAsPreferences" /> Mémoriser mes préférences
+    privées</label
+  >
+  @if(detail()?.version){<label class="route-check"
+    ><input type="checkbox" [(ngModel)]="allowCredit" /> Autoriser un crédit si ce recalcul dépasse
+    les droits inclus</label
+  >}
+  <div class="route-actions">
+    <button class="button secondary" (click)="section=1">Retour</button>
+    <button class="button primary" [disabled]="busy()" (click)="calculate()">
+      Calculer ma tournée
+    </button>
+  </div>
+</section>
+} } @if(detail();as row){ @if(mode()==='detail'){
+<section class="surface route-panel route-summary">
+  <strong>{{labels[row.status]}} · {{row.date | date:'dd/MM/yyyy':'UTC'}}</strong>
+  @if(isWorking(row)){
+  <p role="status">Calcul de la tournée en cours · {{row.job?.progress}} %</p>
+  <progress [value]="row.job?.progress ?? 0" max="100"></progress>
+  <button class="button secondary" (click)="action('cancel-calculation')">Annuler le calcul</button>
+  } @else{ @if(row.job?.status==='FAILED'||row.job?.status==='CANCELLED'){
+  <p role="alert" class="route-alert">{{row.job?.message}}</p>
+  }
+  <div class="route-actions">
+    @if(row.status==='DRAFT'||row.status==='PLANNED'||row.status==='ACTIVE'||row.status==='PAUSED'){
+    <button type="button" class="button secondary" (click)="edit()">Modifier</button>
+    } @if(row.status==='PLANNED'){<button
+      type="button"
+      class="button primary"
+      (click)="action('start')"
+    >
+      Démarrer</button
+    >} @if(row.status==='PAUSED'){<button
+      type="button"
+      class="button primary"
+      (click)="action('resume')"
+    >
+      Reprendre</button
+    >} @if(row.status==='ACTIVE'){<button
+      type="button"
+      class="button primary"
+      (click)="open(row.id,'field')"
+    >
+      Mode terrain</button
+    >}
+    <button type="button" class="button secondary" (click)="action('duplicate')">Dupliquer</button>
+    @if(row.status==='DRAFT'||row.status==='PLANNED'||row.status==='FINISHED'||row.status==='CANCELLED'){
+    <button type="button" class="button secondary" (click)="action('archive')">Archiver</button>
+    }
+    @if(row.status==='DRAFT'||row.status==='PLANNED'||row.status==='ACTIVE'||row.status==='PAUSED'){
+    <button type="button" class="button secondary" (click)="action('cancel')">Annuler</button>
+    }
+  </div>
+  }
+</section>
+@if(row.plan;as plan){
+<section class="surface route-panel">
+  <h2>{{row.status==='FINISHED'?'Bilan de tournée':'Tournée optimisée'}}</h2>
+  <dl class="route-totals">
+    <div>
+      <dt>Visites prévues</dt>
+      <dd>{{row.planned}}</dd>
+    </div>
+    <div>
+      <dt>Visites réalisées</dt>
+      <dd>{{row.done}}</dd>
+    </div>
+    <div>
+      <dt>Visites reportées</dt>
+      <dd>{{row.postponed}}</dd>
+    </div>
+    <div>
+      <dt>Prospects non retenus</dt>
+      <dd>{{plan.rejected.length}}</dd>
+    </div>
+    <div>
+      <dt>Distance routière estimée</dt>
+      <dd>{{plan.totals.meters/1000 | number:'1.0-1'}} km</dd>
+    </div>
+    <div>
+      <dt>Conduite estimée</dt>
+      <dd>{{plan.totals.driveSeconds/60 | number:'1.0-0'}} min</dd>
+    </div>
+    <div>
+      <dt>Visites</dt>
+      <dd>{{plan.totals.visitSeconds/60 | number:'1.0-0'}} min</dd>
+    </div>
+    <div>
+      <dt>Pause et attente</dt>
+      <dd>
+        {{plan.totals.breakSeconds/60 | number:'1.0-0'}} + {{plan.totals.waitSeconds/60 |
+        number:'1.0-0'}} min
+      </dd>
+    </div>
+    <div>
+      <dt>Marge</dt>
+      <dd>{{plan.totals.marginSeconds/60 | number:'1.0-0'}} min</dd>
+    </div>
+    <div>
+      <dt>Fin estimée</dt>
+      <dd>{{plan.stops.at(-1)?.arrival | date:'HH:mm'}}</dd>
+    </div>
+    @if(row.done){
+    <div>
+      <dt>Prospects intéressés</dt>
+      <dd>{{visitCounts()}}</dd>
+    </div>
+    <div>
+      <dt>Relances créées</dt>
+      <dd>{{countLinks('reminderId')}}</dd>
+    </div>
+    <div>
+      <dt>Rendez-vous obtenus</dt>
+      <dd>{{countLinks('linkedAppointmentId')}}</dd>
+    </div>
+    <div>
+      <dt>Opportunités créées</dt>
+      <dd>{{countLinks('opportunityId')}}</dd>
+    </div>
+    @if (actualMinutes(row) !== null) {
+    <div>
+      <dt>Temps entre démarrage et fin</dt>
+      <dd>{{actualMinutes(row)}} min</dd>
+    </div>
+    } }
+  </dl>
+  <p>Temps de trajet estimé, hors trafic en temps réel.</p>
+  @if(plan.reference;as ref){
+  <p>
+    Ordre de référence pour les mêmes visites · {{ref.meters/1000 | number:'1.0-1'}} km ·
+    {{ref.driveSeconds/60 | number:'1.0-0'}} min de conduite.
+  </p>
+  }
+  <div class="route-actions">
+    <label class="route-check"
+      ><input type="checkbox" [(ngModel)]="exportNotes" /> Inclure la dernière note CRM de chaque
+      visite dans le CSV</label
+    >
+    <a
+      class="button secondary"
+      [href]="'/api/routes/'+row.id+'/export.csv'+(exportNotes?'?notes=true':'')"
+      download
+      >Exporter la feuille de route CSV</a
+    >
+    <button class="button secondary" (click)="print()">Imprimer</button>
+  </div>
+</section>
+<section class="surface route-panel">
+  <h2>Carte</h2>
+  @if(!plan.geometry){
+  <p>Tracé routier indisponible. Les marqueurs affichent les étapes.</p>
+  }
+  <label class="route-check"
+    ><input
+      type="checkbox"
+      [checked]="showRejected()"
+      (change)="showRejected.set(!showRejected())"
+    />
+    Voir les prospects non retenus</label
+  >
+  <pz-route-map [plan]="plan" [includeRejected]="showRejected()" />
+</section>
+<section class="surface route-panel">
+  <h2>Programme horaire</h2>
+  <ol class="route-timeline">
+    @for(stop of plan.stops;track stop.id){
+    <li>
+      <time>{{stop.arrival | date:'HH:mm'}}–{{stop.departure | date:'HH:mm'}}</time>
+      <div>
+        <strong>{{stop.label}}</strong> @if(stop.fixed){<span class="route-tag"
+          >Rendez-vous fixe</span
+        >} @if(stop.address){
+        <p>{{stop.address.label}}</p>
+        } @if(stop.driveSeconds){
+        <p>{{stop.driveSeconds/60 | number:'1.0-0'}} min de conduite</p>
+        } @if(stop.status){
+        <p>{{stop.status==='DONE'?'Visite réalisée':'Visite reportée'}}</p>
+        }
+      </div>
+    </li>
+    }
+  </ol>
+</section>
+@if(plan.rejected.length){
+<section class="surface route-panel">
+  <h2>Prospects non retenus</h2>
+  <ul>
+    @for(rejected of plan.rejected;track $index){
+    <li>
+      {{rejected.label}} · {{rejected.reason}} @if(rejected.reason==='Adresse à vérifier' &&
+      !isWorking(row)){
+      <button type="button" class="button secondary" (click)="correctionId=rejected.id">
+        Corriger l’adresse
+      </button>
+      }
+    </li>
+    }
+  </ul>
+  @if(correctionId){
+  <label>Adresse à corriger<input [(ngModel)]="addressQuery" /></label>
+  <button
+    class="button secondary"
+    (click)="findAddress('correction',addressQuery)"
+    [disabled]="addressQuery.length<4"
+  >
+    Chercher l’adresse
+  </button>
+  @for(address of suggestions();track address.label){
+  <button type="button" class="button secondary" (click)="chooseAddress(address)">
+    {{address.label}}
+  </button>
+  } }
+</section>
+} @if(!isWorking(row) && (row.status==='PLANNED'||row.status==='ACTIVE'||row.status==='PAUSED')){
+<section class="surface route-panel route-edit">
+  <h2>Recalculer ou ajuster la tournée</h2>
+  <p>
+    {{row.recalculations}} recalculs réussis · {{row.includedRecalculations}} inclus. Une
+    modification substantielle peut utiliser un crédit.
+  </p>
+  <label class="route-check"
+    ><input type="checkbox" [(ngModel)]="allowCredit" /> Autoriser un crédit si nécessaire</label
+  >
+  @if(row.status==='ACTIVE'||row.status==='PAUSED'){
+  <div class="route-actions">
+    <label>Point de reprise<input [(ngModel)]="addressQuery" /></label>
+    <button class="button secondary" (click)="findAddress('resume',addressQuery)">Chercher</button>
+    <button class="button secondary" (click)="resumeFrom=row.input.start">
+      Repartir du départ
+    </button>
+  </div>
+  @for(address of suggestions();track address.label){
+  <button class="button secondary" (click)="chooseAddress(address)">{{address.label}}</button>
+  } @if(resumeFrom){
+  <p>Point choisi · {{resumeFrom.label}}</p>
+  }
+  <label
+    >Retard supplémentaire (min)<input type="number" min="0" max="720" [(ngModel)]="delayMinutes"
+  /></label>
+  }
+  <details>
+    <summary>Modifier l’ordre et la durée</summary>
+    @for(stop of visitOrder();track stop.id;let i=$index){
+    <div class="route-row">
+      <strong>{{stop.label}}</strong> @if(stop.fixed){<span>Horaire fixe</span>} @else{
+      <div class="route-actions">
+        <button
+          type="button"
+          class="button secondary"
+          [disabled]="i===0"
+          [attr.aria-label]="'Monter '+stop.label"
+          (click)="move(i,-1)"
+        >
+          Monter
+        </button>
+        <button
+          type="button"
+          class="button secondary"
+          [disabled]="i===visitOrder().length-1"
+          [attr.aria-label]="'Descendre '+stop.label"
+          (click)="move(i,1)"
+        >
+          Descendre
+        </button>
+        <label
+          >Durée (min)<input
+            type="number"
+            min="5"
+            max="180"
+            [ngModel]="duration(stop)"
+            (change)="overrideStop(stop,$any($event.target).valueAsNumber)"
+        /></label>
+        <label
+          ><input
+            type="checkbox"
+            [checked]="locked(row,stop)"
+            (change)="lockStop(stop,$any($event.target).checked)"
+          />
+          Visite obligatoire</label
+        >
+        <button type="button" class="button secondary" (click)="removeStop(stop)">Retirer</button>
+      </div>
+      }
+    </div>
+    }
+    <button class="button secondary" [disabled]="busy()" (click)="calculate(orderIds())">
+      Appliquer l’ordre manuel
+    </button>
+  </details>
+  <button class="button primary" [disabled]="busy()" (click)="calculate()">Recalculer</button>
+</section>
+} } } @if(mode()==='field'){
+<section class="surface route-panel route-field">
+  <div class="route-actions">
+    <p>{{row.done}} / {{row.planned}} visites réalisées · {{row.postponed}} reportées</p>
+    <button class="button secondary" (click)="open(row.id)">Programme et recalcul</button>
+    @if(row.status==='ACTIVE'){<button class="button secondary" (click)="action('pause')">
+      Mettre en pause</button
+    >} @if(row.status==='PAUSED'){<button class="button primary" (click)="action('resume')">
+      Reprendre</button
+    >}
+  </div>
+  @if(editor();as form){
+  <pz-crm-editor
+    [kind]="form.kind"
+    [prospectId]="form.prospectId"
+    (saved)="linkSaved($event)"
+    (closed)="editor.set(null)"
+  />
+  }@else if(row.status==='ACTIVE'){ @if(next();as stop){
+  <h2>{{stop.label}}</h2>
+  <p>{{stop.address?.label}}</p>
+  <p>
+    Arrivée estimée {{stop.arrival | date:'HH:mm'}} · fin de visite {{stop.departure |
+    date:'HH:mm'}}
+  </p>
+  @if(field();as context){ @if(context.business?.officers?.[0];as leader){
+  <p>Dirigeant · {{leader.firstName}} {{leader.lastName}}</p>
+  } @if(context.contact;as contact){
+  <p>
+    Contact · {{contact.firstName}} {{contact.lastName}} @if(contact.phone){<a
+      [href]="'tel:'+contact.phone"
+      >{{contact.phone}}</a
+    >}
+  </p>
+  } @if(context.notes[0];as last){
+  <p>Dernière note · {{last.content}}</p>
+  } }
+  <div class="route-actions">
+    <a
+      class="button primary"
+      [href]="navigation(stop,'waze')"
+      target="_blank"
+      rel="noopener noreferrer"
+      >Ouvrir dans Waze</a
+    >
+    <a
+      class="button secondary"
+      [href]="navigation(stop,'google')"
+      target="_blank"
+      rel="noopener noreferrer"
+      >Google Maps</a
+    >
+    <a class="button secondary" [routerLink]="['/app/prospects',stop.prospectId]">Fiche prospect</a>
+  </div>
+  <form (ngSubmit)="record()">
+    <h3>Résultat de visite</h3>
+    <label
+      >Résultat<select name="outcome" [(ngModel)]="outcome">
+        @for(item of outcomes;track item[0]){
+        <option [value]="item[0]">{{item[1]}}</option>
+        }
+      </select></label
+    >
+    <label>Note<textarea name="note" [(ngModel)]="note" maxlength="4000"></textarea></label>
+    @if(outcome==='FOLLOW_UP'){<label
+      >Programmer une relance<input
+        type="datetime-local"
+        name="reminder"
+        [(ngModel)]="reminderAt" /></label
+    >} @if(outcome==='DO_NOT_CONTACT'){<label class="route-check"
+      ><input type="checkbox" name="confirm" [(ngModel)]="opposition" /> Confirmer l’opposition
+      explicite</label
+    >}
+    <button class="button primary" type="submit" [disabled]="busy()">
+      Enregistrer et passer au suivant
+    </button>
+  </form>
+  }@else{
+  <h2>Plus aucune visite à traiter</h2>
+  <button type="button" class="button primary" (click)="action('finish')">
+    Terminer la tournée
+  </button>
+  } }
+</section>
+} }
