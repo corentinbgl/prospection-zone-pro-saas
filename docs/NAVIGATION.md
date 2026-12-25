@@ -26,6 +26,8 @@ Les pages marketing renseignent leur titre et leur description. Les routes de co
 
 La barre supérieure propose le sélecteur d’organisation quand le compte en possède plusieurs. La mutation appelle `PATCH /api/auth/active-organization`, qui contrôle l’appartenance et conserve le choix côté serveur. Le menu du profil permet de se déconnecter. Le tableau de bord utilise les données de compte et les états « Prochainement » pour l’activité future.
 
+Les changements de page dans l’espace client réutilisent pendant 15 secondes la dernière session vérifiée et les droits d’abonnement du même utilisateur dans l’organisation active. Ces données restent en mémoire. Une réponse HTTP 401 impose une nouvelle vérification de session à la prochaine navigation. Le changement d’organisation et la page Mon abonnement demandent des droits à jour. L’API contrôle les autorisations de chaque requête protégée.
+
 ## Administration
 
 `/admin/dashboard` présente le compte connecté et son droit administratif vérifié. Les routes `/admin/utilisateurs`, `/admin/organisations`, `/admin/abonnements`, `/admin/paiements`, `/admin/consommation-api`, `/admin/consommation-ia`, `/admin/journaux` et `/admin/configuration` donnent accès aux rubriques de gestion et d’exploitation.

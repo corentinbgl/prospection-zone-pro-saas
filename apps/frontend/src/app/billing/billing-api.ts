@@ -15,30 +15,39 @@ import { AuthService } from '../auth.service';
 export class BillingApi {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
-  private readonly stored = signal<BillingAccount | null>(null);
+  private readonly stored = signal<{ user: string; account: BillingAccount } | null>(null);
+  private loadedAt = 0;
+  private readonly user = computed(() => this.auth.current()?.user.id);
   readonly org = computed(() => this.auth.current()?.activeOrganization?.id);
-  readonly account = computed(() =>
-    this.stored()?.organizationId === this.org() ? this.stored() : null,
-  );
-  private request?: { org: string; promise: Promise<BillingAccount> };
+  readonly account = computed(() => {
+    const stored = this.stored();
+    return stored && stored.user === this.user() && stored.account.organizationId === this.org()
+      ? stored.account
+      : null;
+  });
+  private request?: { user: string; org: string; promise: Promise<BillingAccount> };
   catalog() {
     return firstValueFrom(this.http.get<BillingCatalog>('/api/billing/catalog'));
   }
   load(fresh = false) {
     const org = this.org();
     const existing = this.account();
-    if (existing && !fresh) return Promise.resolve(existing);
-    if (!org) return Promise.reject(new Error('Sélectionnez une organisation.'));
-    if (this.request?.org === org) return this.request.promise;
+    const user = this.user();
+    if (!org || !user) return Promise.reject(new Error('Sélectionnez une organisation.'));
+    if (this.request?.org === org && this.request.user === user) return this.request.promise;
+    if (existing && !fresh && Date.now() - this.loadedAt < 15_000) return Promise.resolve(existing);
     const promise = this.get<BillingAccount>('account')
       .then((value) => {
-        if (value.organizationId === this.org()) this.stored.set(value);
+        if (value.organizationId === this.org() && user === this.user()) {
+          this.loadedAt = Date.now();
+          this.stored.set({ user, account: value });
+        }
         return value;
       })
       .finally(() => {
         if (this.request?.promise === promise) this.request = undefined;
       });
-    this.request = { org, promise };
+    this.request = { user, org, promise };
     return promise;
   }
   permits(code: BillingFeature) {
@@ -65,7 +74,12 @@ export class BillingApi {
   }
   mutate<T>(path: string, body: object, patch = false) {
     const url = '/api/admin/billing/' + path;
-    return firstValueFrom(patch ? this.http.patch<T>(url, body) : this.http.post<T>(url, body));
+    return firstValueFrom(
+      patch ? this.http.patch<T>(url, body) : this.http.post<T>(url, body),
+    ).then((result) => {
+      this.loadedAt = 0;
+      return result;
+    });
   }
   async recovery() {
     const org = this.org();

@@ -32,10 +32,10 @@ export const commercialGuard: CanActivateFn = async (route) => {
   const module = routeFeatures[path];
   if (!module) return true;
   try {
-    const state = await firstValueFrom(auth.restore());
+    const state = await firstValueFrom(auth.sessionForNavigation());
     if (!state) return router.createUrlTree(['/connexion']);
     if (!state.activeOrganization) return router.createUrlTree(['/app/dashboard']);
-    const data = await billing.load(true);
+    const data = await billing.load();
     if (data.organizationId === billing.org() && data.features.includes(module)) return true;
     if (!coreRouteFeature(module) && !data.modules.some((item) => item.code === module))
       return router.createUrlTree(['/app/dashboard']);

@@ -518,8 +518,23 @@ test('l’espace client sélectionne une organisation et garde le menu accessibl
 
   await page.getByRole('combobox', { name: 'Organisation active' }).selectOption(fixture.secondId);
   await expect(main.getByText(fixture.secondName, { exact: true })).toBeVisible();
+  const accountLoaded = page.waitForResponse('**/api/billing/account');
   await page.reload();
   await expect(main.getByText(fixture.secondName, { exact: true })).toBeVisible();
+  expect((await accountLoaded).ok()).toBe(true);
+
+  const checks: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/auth/me' || path === '/api/billing/account') checks.push(path);
+  });
+  await nav.getByRole('link', { name: 'Historique des recherches' }).click();
+  await expect(page).toHaveURL(/\/app\/historique$/);
+  await nav.getByRole('link', { name: 'Support', exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/support$/);
+  await nav.getByRole('link', { name: 'Tableau de bord' }).click();
+  await expect(page).toHaveURL(/\/app\/dashboard$/);
+  expect(checks).toEqual([]);
 
   await page.getByRole('combobox', { name: 'Thème' }).selectOption('dark');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

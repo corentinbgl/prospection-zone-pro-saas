@@ -6,7 +6,7 @@ import { AuthService } from './auth.service';
 export const authenticatedGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
-  return auth.restore().pipe(
+  return auth.sessionForNavigation().pipe(
     map((state) => (state ? true : router.createUrlTree(['/connexion']))),
     catchError(() => of(router.createUrlTree(['/connexion']))),
   );

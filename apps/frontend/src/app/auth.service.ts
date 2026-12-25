@@ -23,7 +23,23 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly state = signal<AuthState | null>(null);
   private pendingRestore?: Observable<AuthState | null>;
+  private verifiedAt = 0;
   readonly current = this.state.asReadonly();
+
+  sessionForNavigation(): Observable<AuthState | null> {
+    const session = this.current();
+    if (session && Date.now() - this.verifiedAt < 15_000) return of(session);
+    return this.restore();
+  }
+
+  invalidateVerification(): void {
+    this.verifiedAt = 0;
+  }
+
+  private setSession(state: AuthState | null): void {
+    this.verifiedAt = Date.now();
+    this.state.set(state);
+  }
 
   restore(): Observable<AuthState | null> {
     this.pendingRestore ??= this.http.get<AuthState>('/api/auth/me').pipe(
@@ -32,7 +48,7 @@ export class AuthService {
           ? of(null)
           : throwError(() => error),
       ),
-      tap((state) => this.state.set(state)),
+      tap((state) => this.setSession(state)),
       finalize(() => {
         this.pendingRestore = undefined;
       }),
@@ -48,7 +64,7 @@ export class AuthService {
   login(data: Credentials): Observable<AuthState> {
     return this.http
       .post<AuthState>('/api/auth/login', data)
-      .pipe(tap((state) => this.state.set(state)));
+      .pipe(tap((state) => this.setSession(state)));
   }
 
   logout(): Observable<void> {
@@ -103,7 +119,7 @@ export class AuthService {
   selectOrganization(organizationId: string): Observable<AuthState> {
     return this.http
       .patch<AuthState>('/api/auth/active-organization', { organizationId })
-      .pipe(tap((state) => this.state.set(state)));
+      .pipe(tap((state) => this.setSession(state)));
   }
 
   updateOrganization(

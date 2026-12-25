@@ -570,3 +570,13 @@ Le contrôle `npm run check` a réussi avec 27 tests unitaires. Les 50 tests d�
 Le [guide de préproduction](PREPRODUCTION.md) détaille le service Render gratuit, la base Neon et les emails Brevo. Le point d’entrée dédié protège le site et l’API avec un code pilote, conserve le contrôle de santé public et désactive Swagger. Les migrations de la base Neon utilisent une connexion TLS vérifiée. Le mode pilote exclut Stripe et les tournées.
 
 Sur la pile locale dédiée, la page Angular de connexion a été chargée dans Chromium. Les accès sans code ont reçu HTTP 401. Le contrôle de santé a répondu HTTP 200 et Swagger HTTP 404. L’inscription, la vérification d’adresse, les cookies sécurisés et la réinitialisation ont été testés avec un transport Brevo simulé. Le contrôle `npm run check` et les 50 tests d’intégration ont réussi. Les connexions aux services distants et la réception des emails restent à vérifier après autorisation de mise en ligne.
+
+## Recette en ligne · 26 décembre 2026
+
+Render a déployé le commit `569db71` de `codex/preproduction` sur [le site pilote](https://prospection-zone-pro-pilote.onrender.com/). Le contrôle de santé a confirmé la connexion PostgreSQL à Neon. Sans code pilote, l’accueil et `/api/auth/me` ont répondu HTTP 401. Le propriétaire a confirmé la réception de l’email d’inscription envoyé via Brevo. La session connectée et l’accès à la page de recherche ont été vérifiés dans le navigateur.
+
+## Navigation client · 26 décembre 2026
+
+Sur le pilote, les clics automatisés jusqu’à l’activation du lien de navigation ont pris de 0,5 à 1,3 seconde. Ces mesures incluent le délai de pilotage du navigateur. Sur la pile locale, le parcours Historique, Support puis Tableau de bord déclenchait trois appels à `/api/auth/me` et un à `/api/billing/account` après le chargement initial.
+
+La [navigation client](NAVIGATION.md) réutilise désormais pendant 15 secondes la session et les droits d’abonnement vérifiés en mémoire. Le même parcours a ensuite déclenché zéro appel à ces deux endpoints. Les sept scénarios Playwright ciblés ont réussi, dont l’accès direct à Recherche et la révocation de session. `npm run check` a réussi avec 27 tests unitaires et la compilation de production. La correction reste locale.
