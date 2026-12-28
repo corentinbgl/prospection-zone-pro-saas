@@ -184,6 +184,9 @@ export function installSearchFixture(app: INestApplication) {
           : row.nom_raison_sociale.toLowerCase().includes(query.toLowerCase())),
     );
     if (commune) values = values.filter((row) => row.siege.commune === commune);
+    const section = url.searchParams.get('section_activite_principale');
+    if (section)
+      values = values.filter((row) => section === 'F' && row.activite_principale === '43.21A');
     if (restrict)
       values = values.map((row) =>
         row.siren === apt.siren ? { ...row, opposition_diffusion_commerciale: true } : row,

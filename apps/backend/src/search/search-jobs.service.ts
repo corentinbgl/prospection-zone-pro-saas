@@ -2,7 +2,12 @@ import { ConflictException, HttpException, Injectable, NotFoundException } from 
 import { DataSource } from 'typeorm';
 import type { SearchCriteria, SearchJob } from '@prospection/shared';
 import { boundedInt } from './data-providers/provider-http.js';
-import { normalizeCriteria, prepareArea } from './search-criteria.js';
+import {
+  activitySections,
+  normalizeCriteria,
+  prepareArea,
+  splitByActivity,
+} from './search-criteria.js';
 import { budgetReason } from './search-pagination.js';
 import { Entitlements } from '../billing/entitlements.service.js';
 import { Usage } from '../billing/usage.service.js';
@@ -16,10 +21,12 @@ const projection = `
   j.partial_reasons AS "partialReasons",j.error,j.created_at AS "createdAt",j.finished_at AS "finishedAt",
   j.diagnostics,j.refresh_requested AS "refreshRequested",j.strategy_version AS "strategyVersion",
   CASE WHEN (SELECT count(*) FROM jsonb_each(j.provider_totals) AS scope WHERE scope.value <> 'null'::jsonb) =
-    CASE WHEN j.criteria->>'mode' IN ('radius','polygon') THEN 1 ELSE greatest(1,coalesce(jsonb_array_length(j.criteria->'communes'),0)) END
+    CASE WHEN j.criteria->>'mode' IN ('radius','polygon') THEN 1
+         WHEN j.strategy_version=3 THEN jsonb_array_length(j.criteria->'communes') * ${activitySections.length}
+         ELSE greatest(1,coalesce(jsonb_array_length(j.criteria->'communes'),0)) END
     THEN (SELECT sum(scope.value::int)::int FROM jsonb_each(j.provider_totals) AS scope)
   END AS "announcedCompanies",
-  j.strategy_version=2 AND j.resume_allowed AND j.status IN ('PAUSED','FAILED','PARTIAL','CANCELLED') AS resumable,
+  j.strategy_version IN (2,3) AND j.resume_allowed AND j.status IN ('PAUSED','FAILED','PARTIAL','CANCELLED') AS resumable,
   counts.establishments,counts.companies
 `;
 const joinCounts = `CROSS JOIN LATERAL (
@@ -96,8 +103,8 @@ export class SearchJobs {
         throw new HttpException('Limite technique de recherches atteinte.', 429);
       }
       const [job] = await manager.query<{ id: string }[]>(
-        `INSERT INTO search_jobs(organization_id,user_id,criteria,zone,radius_meters,partial_reasons,refresh_requested)
-         VALUES($1,$2,$3,ST_SetSRID(ST_GeomFromGeoJSON($4::text),4326),$5,$6,$7) RETURNING id`,
+        `INSERT INTO search_jobs(organization_id,user_id,criteria,zone,radius_meters,partial_reasons,refresh_requested,strategy_version)
+         VALUES($1,$2,$3,ST_SetSRID(ST_GeomFromGeoJSON($4::text),4326),$5,$6,$7,$8) RETURNING id`,
         [
           org,
           user,
@@ -106,6 +113,7 @@ export class SearchJobs {
           area.radiusMeters,
           reasons,
           refresh,
+          splitByActivity(criteria) ? 3 : 2,
         ],
       );
       await this.consumption.search(manager, org, user, job.id);
@@ -175,7 +183,7 @@ export class SearchJobs {
             batch_steps=CASE WHEN $3='QUEUED' THEN 0 ELSE batch_steps END,
             partial_reasons=CASE WHEN $3='QUEUED' THEN array_remove(partial_reasons,$5) ELSE partial_reasons END,
             error=CASE WHEN $3='QUEUED' THEN NULL ELSE error END
-          WHERE organization_id=$1 AND id=$2 AND status=ANY($4::text[]) AND ($3<>'QUEUED' OR strategy_version=2 AND resume_allowed)
+          WHERE organization_id=$1 AND id=$2 AND status=ANY($4::text[]) AND ($3<>'QUEUED' OR strategy_version IN (2,3) AND resume_allowed)
           RETURNING id
         ) SELECT id FROM updated`,
         [org, id, status, allowed, budgetReason],

@@ -33,9 +33,40 @@ export const simpleBusinessColumns: Column[] = [
   { label: 'SIRET', value: ({ establishment }) => establishment.siret },
   { label: 'Adresse complète', value: ({ establishment }) => establishment.address ?? '' },
 ];
+function workforce(code: string | null): string {
+  if (code === 'NN') return '0 salarié · non employeur';
+  return workforceOptions.find((o) => o.code === code)?.label ?? code ?? '';
+}
+
 const advanced: Record<ExportColumn, Column> = {
   siren: { label: 'SIREN', value: ({ company }) => company.siren },
+  tradeName: { label: 'Nom commercial du siège', value: ({ company }) => company.tradeName ?? '' },
+  establishmentName: {
+    label: 'Enseigne ou nom commercial',
+    value: ({ establishment }) => establishment.name ?? '',
+  },
+  officerFirstNames: {
+    label: 'Prénoms des dirigeants',
+    value: ({ officers }) => officers.map((o) => o.firstName ?? '').join(' | '),
+  },
+  officerLastNames: {
+    label: 'Noms des dirigeants',
+    value: ({ officers }) => officers.map((o) => o.lastName).join(' | '),
+  },
+  officerRoles: {
+    label: 'Fonctions des dirigeants',
+    value: ({ officers }) => officers.map((o) => o.role ?? '').join(' | '),
+  },
   postcode: { label: 'Code postal', value: ({ establishment }) => establishment.postcode ?? '' },
+  communeCode: {
+    label: 'Code INSEE commune',
+    value: ({ establishment }) => establishment.communeCode ?? '',
+  },
+  department: {
+    label: 'Département',
+    value: ({ establishment }) => establishment.department ?? '',
+  },
+  region: { label: 'Code région', value: ({ establishment }) => establishment.region ?? '' },
   activity: {
     label: 'Activité',
     value: ({ establishment, company }) =>
@@ -45,13 +76,31 @@ const advanced: Record<ExportColumn, Column> = {
     label: 'Code NAF',
     value: ({ establishment, company }) => establishment.naf ?? company.naf ?? '',
   },
+  companyActivity: {
+    label: 'Activité de l’entreprise',
+    value: ({ company }) => company.activityLabel ?? '',
+  },
+  companyNaf: { label: 'Code NAF de l’entreprise', value: ({ company }) => company.naf ?? '' },
   createdOn: { label: "Création de l'entreprise", value: ({ company }) => company.createdOn ?? '' },
+  establishmentCreatedOn: {
+    label: 'Création de l’établissement',
+    value: ({ establishment }) => establishment.createdOn ?? '',
+  },
   workforce: {
     label: 'Effectif',
-    value: ({ establishment }) =>
-      workforceOptions.find((o) => o.code === establishment.workforce)?.label ??
-      establishment.workforce ??
-      '',
+    value: ({ establishment }) => workforce(establishment.workforce),
+  },
+  workforceYear: {
+    label: 'Année de l’effectif',
+    value: ({ establishment }) => establishment.workforceYear ?? '',
+  },
+  companyWorkforce: {
+    label: 'Effectif de l’entreprise',
+    value: ({ company }) => workforce(company.workforce),
+  },
+  companyWorkforceYear: {
+    label: 'Année de l’effectif de l’entreprise',
+    value: ({ company }) => company.workforceYear ?? '',
   },
   legalForm: { label: 'Forme juridique', value: ({ company }) => company.legalForm ?? '' },
   status: {
@@ -64,11 +113,27 @@ const advanced: Record<ExportColumn, Column> = {
     value: ({ establishment }) =>
       establishment.headquarters === null ? '' : establishment.headquarters ? 'Oui' : 'Non',
   },
+  latitude: {
+    label: 'Latitude',
+    value: ({ establishment }) => establishment.point?.lat.toString() ?? '',
+  },
+  longitude: {
+    label: 'Longitude',
+    value: ({ establishment }) => establishment.point?.lon.toString() ?? '',
+  },
+  coordinateSource: {
+    label: 'Source des coordonnées',
+    value: ({ establishment }) => establishment.coordinateSource ?? '',
+  },
   distance: {
     label: 'Distance à vol d’oiseau (km)',
     value: ({ distanceKm }) => distanceKm?.toFixed(2) ?? '',
   },
   source: { label: 'Source', value: ({ source }) => source },
+  updatedAt: {
+    label: 'Actualisation dans Prospection Zone Pro',
+    value: ({ updatedAt }) => new Date(updatedAt).toISOString(),
+  },
 };
 export function csvCell(value: string) {
   const clean = /^[\t\r\n]|^\s*[=+\-@＝＋－＠]/u.test(value) ? "'" + value : value;
@@ -129,7 +194,7 @@ export async function streamSpreadsheet(
 
 @Injectable()
 export class SearchExport {
-  private readonly limit = boundedInt(process.env.SEARCH_EXPORT_LIMIT, 2000, 10000);
+  private readonly limit = boundedInt(process.env.SEARCH_EXPORT_LIMIT, 20000, 20000);
 
   constructor(
     private readonly results: SearchResults,

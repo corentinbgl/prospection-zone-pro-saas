@@ -383,6 +383,8 @@ export class BusinessSearchPage {
       if (org === this.organization) this.issue.set(searchError(error, 'Historique indisponible.'));
     }
   }
+  private lastProgressRefresh = 0;
+
   private async poll(previous: SearchJob) {
     const version = this.run;
     this.polling = true;
@@ -390,10 +392,16 @@ export class BusinessSearchPage {
       const job = await firstValueFrom(this.api.job(previous.id));
       if (version !== this.run) return;
       this.job.set(job);
-      if (
-        job.pagesFetched !== previous.pagesFetched ||
-        job.status !== previous.status ||
-        job.establishments !== previous.establishments
+      // Les longues recherches doivent respecter le quota de consultation des résultats.
+      const sectorRefresh = job.strategyVersion === 3 && this.isRunning(job);
+      if (sectorRefresh && Date.now() - this.lastProgressRefresh >= 20_000) {
+        this.lastProgressRefresh = Date.now();
+        void this.loadResults();
+      } else if (
+        !sectorRefresh &&
+        (job.pagesFetched !== previous.pagesFetched ||
+          job.status !== previous.status ||
+          job.establishments !== previous.establishments)
       ) {
         void this.loadResults();
       }
@@ -568,9 +576,10 @@ export class BusinessSearchPage {
     try {
       const ids = selection && !this.allFiltered() ? [...this.selected()] : undefined;
       const filters = { ...this.filters };
-      const columns = advanced
-        ? advancedColumns.map(([column]) => column).filter((c) => this.enabled().has(c))
-        : [];
+      const fullCsv = format === 'csv' && !advanced && this.billing.permits('ADVANCED_SEARCH');
+      const columns = advancedColumns
+        .map(([column]) => column)
+        .filter((column) => fullCsv || (advanced && this.enabled().has(column)));
       if (this.billing.account()?.modules.some((m) => m.audience)) {
         const quote = await firstValueFrom(this.api.quote(current.id, filters, columns, ids));
         if (this.organization !== org || this.job()?.id !== current.id) return;

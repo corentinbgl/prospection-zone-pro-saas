@@ -579,4 +579,22 @@ Render a déployé le commit `569db71` de `codex/preproduction` sur [le site pil
 
 Sur le pilote, les clics automatisés jusqu’à l’activation du lien de navigation ont pris de 0,5 à 1,3 seconde. Ces mesures incluent le délai de pilotage du navigateur. Sur la pile locale, le parcours Historique, Support puis Tableau de bord déclenchait trois appels à `/api/auth/me` et un à `/api/billing/account` après le chargement initial.
 
-La [navigation client](NAVIGATION.md) réutilise désormais pendant 15 secondes la session et les droits d’abonnement vérifiés en mémoire. Le même parcours a ensuite déclenché zéro appel à ces deux endpoints. Les sept scénarios Playwright ciblés ont réussi, dont l’accès direct à Recherche et la révocation de session. `npm run check` a réussi avec 27 tests unitaires et la compilation de production. La correction reste locale.
+La [navigation client](NAVIGATION.md) réutilise désormais pendant 15 secondes la session et les droits d’abonnement vérifiés en mémoire. Le même parcours a ensuite déclenché zéro appel à ces deux endpoints. Les sept scénarios Playwright ciblés ont réussi, dont l’accès direct à Recherche et la révocation de session. `npm run check` a réussi avec 27 tests unitaires et la compilation de production.
+
+Après validation du propriétaire, Render a déployé `7f56468` sur `codex/preproduction`. Dans le même navigateur, le temps médian du clic à l’activation du lien sur sept transitions est passé de 833 ms à 337 ms après rechargement, puis à 259 ms au parcours suivant. Les mesures incluent le pilotage du navigateur. La première ouverture de Recherche après rechargement a pris 832 ms, puis 217 ms au second passage.
+
+## Accès du propriétaire sur le pilote
+
+La commande d’initialisation du premier administrateur a attribué le rôle global `SUPER_ADMIN` au compte vérifié du propriétaire. Son rôle `OWNER` a été confirmé. Les services de facturation ont accordé à son organisation un accès Business offert sans expiration et activé le CRM, les imports, le phoning, le calendrier et la navigation GPS pour cette seule organisation.
+
+Le contrôle sur Neon a confirmé la source `GIFT`, l’absence d’abonnement Stripe et les huit fonctionnalités disponibles. Sur Render, la page Mon abonnement affiche Business offert et 20 000 prospects par mois. Le menu du profil ouvre l’administration et le lien de retour permet de retrouver la recherche. Les recherches et les lignes exportées n’ont pas de plafond propre à l’offre.
+
+## Recherche par commune et effectif · 28 décembre 2026
+
+La recherche de 0 à 19 salariés inclut les établissements non employeurs et parcourt les sections d’activité par commune. Le CSV avancé comporte 34 colonnes, avec les noms, prénoms et fonctions disponibles. Les contrôles de diffusion, d’opposition et de quotas restent appliqués. La limite technique d’export est de 20 000 lignes par défaut.
+
+Sur la pile de test avec l’API officielle, une tâche a parcouru 1 627 pages pour Avignon et Châteaurenard, sans interruption ni motif de couverture partielle. Elle a retenu 16 271 entreprises et 16 846 SIRET uniques, dont 13 962 à Avignon et 2 884 à Châteaurenard. Le CSV contient un prénom et un nom de dirigeant pour 15 624 lignes. L’export a consommé 16 846 crédits sur l’organisation de test.
+
+Le fichier de l’Annuaire contenait 33 973 SIRET. Après filtrage des tranches d’effectif, des statuts actifs et de la diffusion complète, 28 286 restaient. Les 16 846 SIRET exportés figurent tous dans cette référence. L’Annuaire ne fournit pas le champ d’opposition commerciale dans son CSV. La cause de chaque écart pour les 11 440 autres SIRET reste indéterminée.
+
+Le contrôle `npm run check` a réussi avec 27 tests unitaires et la compilation de production. Les 51 tests d’intégration et les deux parcours navigateur ciblés ont réussi. Les modifications sont locales.

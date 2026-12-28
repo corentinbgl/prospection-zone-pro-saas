@@ -49,13 +49,15 @@ describe('Contrats de recherche', () => {
     });
   });
   it('distingue les tranches officielles, zéro et inconnu', () => {
-    expect(['00', '01', '02', '03', '11'].every((code) => matchesWorkforce('0-19', code))).toBe(
-      true,
-    );
+    expect(
+      ['NN', '00', '01', '02', '03', '11'].every((code) => matchesWorkforce('0-19', code)),
+    ).toBe(true);
     expect(matchesWorkforce('0-19', '12')).toBe(false);
     expect(matchesWorkforce('0-19', null)).toBe(false);
     expect(matchesWorkforce('unknown', null)).toBe(true);
     expect(matchesWorkforce('unknown', '00')).toBe(false);
+    expect(matchesWorkforce('00', 'NN')).toBe(true);
+    expect(matchesWorkforce('unknown', 'NN')).toBe(false);
     expect(matchesWorkforce('50+', '21')).toBe(true);
   });
 
@@ -78,6 +80,7 @@ describe('Contrats de recherche', () => {
     const row = {
       siret: '12345678900001',
       statut_diffusion_etablissement: 'O',
+      tranche_effectif_salarie: 'NN',
       latitude: 43.9,
       longitude: 5.4,
       commune: '84003',
@@ -101,6 +104,7 @@ describe('Contrats de recherche', () => {
     );
     expect(page.records[0].establishments).toHaveLength(1);
     expect(page.records[0].establishments[0].point).toBeNull();
+    expect(page.records[0].establishments[0].workforce).toBe('NN');
     expect(page.records[0].officers).toEqual([]);
     expect(page.excludedCompanies).toEqual(['123456780']);
     expect(page.info.duplicates).toBe(2);

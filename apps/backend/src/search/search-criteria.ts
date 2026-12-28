@@ -11,7 +11,7 @@ import { dateOnly } from './data-providers/normalize-business.js';
 import type { ProviderScope } from './data-providers/enterprises.provider.js';
 import { nafRev2 } from './naf-rev2.js';
 
-export const countsUnder20 = ['00', '01', '02', '03', '11'];
+export const countsUnder20 = ['NN', '00', '01', '02', '03', '11'];
 const counts50Plus = ['21', '22', '31', '32', '41', '42', '51', '52', '53'];
 const sections = [
   [1, 3],
@@ -37,9 +37,21 @@ const sections = [
   [99, 99],
 ];
 
+export const activitySections = sections.map((_, index) => String.fromCharCode(65 + index));
+
+export function splitByActivity(criteria: SearchCriteria): boolean {
+  return (
+    criteria.mode === 'communes' &&
+    criteria.workforce === '0-19' &&
+    !criteria.section &&
+    !criteria.naf?.length
+  );
+}
+
 export function matchesWorkforce(filter: Workforce | undefined, value: string | null): boolean {
   if (!filter || filter === 'all') return true;
   if (filter === 'unknown') return value === null;
+  if (filter === '00') return value === '00' || value === 'NN';
   if (filter === '0-19') return value !== null && countsUnder20.includes(value);
   if (filter === '50+') return value !== null && counts50Plus.includes(value);
   return value === filter;

@@ -22,16 +22,34 @@ export interface ResultFilters {
 }
 export const advancedColumns = [
   ['siren', 'SIREN'],
+  ['tradeName', 'Nom commercial du siège'],
+  ['establishmentName', 'Enseigne ou nom commercial'],
+  ['officerFirstNames', 'Prénoms des dirigeants'],
+  ['officerLastNames', 'Noms des dirigeants'],
+  ['officerRoles', 'Fonctions des dirigeants'],
   ['postcode', 'Code postal'],
+  ['communeCode', 'Code INSEE commune'],
+  ['department', 'Département'],
+  ['region', 'Code région'],
   ['activity', 'Activité'],
   ['naf', 'Code NAF'],
+  ['companyActivity', 'Activité de l’entreprise'],
+  ['companyNaf', 'Code NAF de l’entreprise'],
   ['createdOn', 'Date de création'],
+  ['establishmentCreatedOn', 'Création de l’établissement'],
   ['workforce', 'Effectif'],
+  ['workforceYear', 'Année de l’effectif'],
+  ['companyWorkforce', 'Effectif de l’entreprise'],
+  ['companyWorkforceYear', 'Année de l’effectif de l’entreprise'],
   ['legalForm', 'Forme juridique'],
   ['status', 'Statut'],
   ['headquarters', 'Siège social'],
+  ['latitude', 'Latitude'],
+  ['longitude', 'Longitude'],
+  ['coordinateSource', 'Source des coordonnées'],
   ['distance', 'Distance géographique'],
   ['source', 'Source'],
+  ['updatedAt', 'Actualisation dans Prospection Zone Pro'],
 ] as const;
 export type AdvancedColumn = (typeof advancedColumns)[number][0];
 
@@ -120,6 +138,7 @@ export function searchError(error: unknown, fallback: string): string {
 }
 
 const workforceNames: Record<string, string> = {
+  NN: '0 salarié · non employeur',
   '00': '0 salarié',
   '01': '1 à 2 salariés',
   '02': '3 à 5 salariés',

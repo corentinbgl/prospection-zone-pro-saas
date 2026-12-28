@@ -5,6 +5,7 @@ import { ProviderHttp } from './provider-http.js';
 
 export interface ProviderScope {
   commune?: string;
+  section?: string;
   circle?: GeoPoint & { radiusKm: number };
 }
 
@@ -37,7 +38,8 @@ export class EnterprisesProvider implements BusinessProvider {
     params.set('minimal', 'true');
     params.set('include', 'siege,matching_etablissements,dirigeants');
     if (criteria.naf?.length) params.set('activite_principale', criteria.naf.join(','));
-    if (criteria.section) params.set('section_activite_principale', criteria.section);
+    const section = criteria.section ?? scope.section;
+    if (section) params.set('section_activite_principale', section);
     if (scope.circle) {
       params.set('lat', String(scope.circle.lat));
       params.set('long', String(scope.circle.lon));

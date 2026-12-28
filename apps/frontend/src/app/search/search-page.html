@@ -508,7 +508,12 @@
         <dd>{{ current.diagnostics.obsoleteCachePages ?? '–' }}</dd>
       </div>
     </dl>
-    @if (current.criteria.communes && current.criteria.communes.length > 1) {
+    @if (current.strategyVersion === 3) {
+    <p class="description muted">
+      Tous les secteurs sont parcourus pour chaque commune. Le filtre 0 à 19 salariés inclut les
+      établissements non employeurs. Les effectifs inconnus sont exclus.
+    </p>
+    } @if (current.criteria.communes && current.criteria.communes.length > 1) {
     <p class="description muted">
       Les totaux reçus et annoncés par commune peuvent compter une même unité légale plusieurs fois.
     </p>
@@ -568,6 +573,7 @@
         class="button secondary"
         (click)="download('csv')"
         [disabled]="exporting() || !result.total"
+        [title]="billing.permits('ADVANCED_SEARCH') ? 'Toutes les colonnes disponibles, y compris les dirigeants' : 'Export simplifié'"
       >
         Exporter CSV
       </button>

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { SearchCriteria } from '@prospection/shared';
 import type { PageInfo } from './data-providers/normalize-business.js';
 
-export const strategy = 2;
+export const strategy = 3;
 export const resultWindow = 10000;
 export const primarySize = 25;
 const branchPageLimit = 1000;

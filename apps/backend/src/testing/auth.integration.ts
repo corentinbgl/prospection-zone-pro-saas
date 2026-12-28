@@ -952,6 +952,40 @@ describe('Recherche d’entreprises et restrictions de diffusion', () => {
     });
   });
 
+  it('parcourt les secteurs des deux communes dans une recherche et exporte les dirigeants', async () => {
+    const { client } = await account('BUSINESS');
+    const job = await launch(client, { ...criteria, workforce: '0-19' });
+    const start = fixture.calls.length;
+    for (let i = 0; i < 43; i++) await worker.step();
+    const actual = await state(client, job);
+    expect(actual).toMatchObject({ status: 'COMPLETED', communesProcessed: 2, pagesFetched: 43 });
+    const calls = fixture.calls
+      .slice(start)
+      .map((entry) => new URL(entry, 'https://test.local').searchParams);
+    expect(
+      new Set(
+        calls.map(
+          (params) => `${params.get('code_commune')}:${params.get('section_activite_principale')}`,
+        ),
+      ).size,
+    ).toBe(42);
+    const rows = (await page(client, job)).rows;
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.every((row) => row.establishment.workforce !== null)).toBe(true);
+    const file = await client.send('/search/jobs/' + job.id + '/exports/csv', 'POST', {
+      scope: 'filtered',
+      columns: [
+        'officerFirstNames',
+        'officerLastNames',
+        'officerRoles',
+        'workforceYear',
+        'communeCode',
+      ],
+    });
+    expect(file.status).toBe(201);
+    expect(await file.text()).toContain('"Léa";"Démo";"Présidente"');
+  });
+
   it('recherche par nom, SIREN, SIRET et sépare 0 à 19 salariés des effectifs inconnus', async () => {
     const { client } = await account('BUSINESS');
     for (const query of ['Atelier Démo Apt', '990040001', '99004000100001']) {

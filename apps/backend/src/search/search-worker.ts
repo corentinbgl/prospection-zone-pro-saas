@@ -12,7 +12,7 @@ import type { PageInfo, ProviderPage } from './data-providers/normalize-business
 import { boundedInt, ProviderError } from './data-providers/provider-http.js';
 import { GeographyService } from './geography/geography.service.js';
 import { PublicDirectory, publiclyAvailable } from './public-directory.js';
-import { coveringCircle, matchesCriteria } from './search-criteria.js';
+import { activitySections, coveringCircle, matchesCriteria } from './search-criteria.js';
 import {
   branchSignature,
   budgetReason,
@@ -22,6 +22,7 @@ import {
 } from './search-pagination.js';
 
 interface Lease extends PageCursor {
+  strategyVersion: number;
   id: string;
   criteria: SearchCriteria;
   zone: string | null;
@@ -40,6 +41,7 @@ const permittedRadius = { min: 1, max: 50 };
 export class SearchWorker implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(SearchWorker.name);
   private readonly perBatch = boundedInt(process.env.SEARCH_STEPS_PER_BATCH, 1000, 4800);
+  private readonly sectorBatch = boundedInt(process.env.SEARCH_STEPS_PER_BATCH, 4800, 4800);
   private readonly geocodesPerPage = boundedInt(process.env.SEARCH_GEOCODES_PER_PAGE, 1, 3, 0);
   private current?: Promise<boolean>;
   private timer?: ReturnType<typeof setTimeout>;
@@ -101,7 +103,7 @@ export class SearchWorker implements OnModuleInit, OnModuleDestroy {
         RETURNING j.id,j.criteria,ST_AsGeoJSON(j.zone,9) AS zone,j.scope_index AS scope,
           j.next_page AS page,j.pages_fetched AS fetched,j.failures,j.partial_reasons AS reasons,j.lease_token AS token,
           j.branch_page AS branch,j.branch_signatures AS signatures,j.scope_pages AS "scopePages",
-          j.refresh_requested AS refresh,j.batch_steps AS "batchSteps",j.diagnostics
+          j.refresh_requested AS refresh,j.batch_steps AS "batchSteps",j.diagnostics,j.strategy_version AS "strategyVersion"
       ) SELECT * FROM claimed`,
       [token],
     );
@@ -126,6 +128,16 @@ export class SearchWorker implements OnModuleInit, OnModuleDestroy {
       return { current: { circle }, total: 1 };
     }
     const communes = job.criteria.communes ?? [];
+    if (job.strategyVersion === 3) {
+      const size = activitySections.length;
+      return {
+        current: {
+          commune: communes[Math.floor(job.scope / size)],
+          section: activitySections[job.scope % size],
+        },
+        total: communes.length * size,
+      };
+    }
     return { current: { commune: communes[job.scope] }, total: Math.max(1, communes.length) };
   }
 
@@ -299,7 +311,8 @@ export class SearchWorker implements OnModuleInit, OnModuleDestroy {
       if (job.zone && ungeolocated)
         reasons.add('Des établissements candidats sans coordonnées exploitables ont été écartés.');
       const more = progress.cursor.scope < scopes.total;
-      const budgetReached = more && job.batchSteps + 1 >= this.perBatch;
+      const budget = job.strategyVersion === 3 ? this.sectorBatch : this.perBatch;
+      const budgetReached = more && job.batchSteps + 1 >= budget;
       if (budgetReached) reasons.add(budgetReason);
       const finished = !more || budgetReached;
       const status = finished ? (reasons.size ? 'PARTIAL' : 'COMPLETED') : 'QUEUED';
@@ -365,7 +378,11 @@ export class SearchWorker implements OnModuleInit, OnModuleDestroy {
               filtered +
               (job.zone ? eligible.length - counts.matches : 0),
           repeated ? 0 : ungeolocated,
-          progress.doneScope && scopes.current.commune ? 1 : 0,
+          progress.doneScope &&
+          scopes.current.commune &&
+          (!scopes.current.section || scopes.current.section === activitySections.at(-1))
+            ? 1
+            : 0,
           [...reasons],
           finished,
           more,
