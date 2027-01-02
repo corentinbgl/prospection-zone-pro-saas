@@ -15,6 +15,7 @@ import { AddRoutes1796688000000 } from './migrations/1796688000000-add-routes.js
 import { PreserveLaunchSubscriptions1797984000000 } from './migrations/1797984000000-preserve-launch-subscriptions.js';
 import { routeEntities } from '../routes/route.entities.js';
 import { AddSupport1798070400000 } from './migrations/1798070400000-add-support.js';
+import { CommuneRefresh1798156800000 } from './migrations/1798156800000-commune-refresh.js';
 
 function connection(env: NodeJS.ProcessEnv) {
   if (env.NEON_DATABASE_URL) {
@@ -88,6 +89,7 @@ export function databaseOptions(env: NodeJS.ProcessEnv = process.env): DataSourc
       AddRoutes1796688000000,
       PreserveLaunchSubscriptions1797984000000,
       AddSupport1798070400000,
+      CommuneRefresh1798156800000,
     ],
   };
 }

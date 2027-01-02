@@ -9,6 +9,7 @@ import {
   splitByActivity,
 } from './search-criteria.js';
 import { budgetReason } from './search-pagination.js';
+import { CommuneRefresh } from './commune-refresh.js';
 import { Entitlements } from '../billing/entitlements.service.js';
 import { Usage } from '../billing/usage.service.js';
 import type { EntityManager } from 'typeorm';
@@ -20,6 +21,7 @@ const projection = `
   j.api_calls AS "apiCalls",j.cache_hits AS "cacheHits",j.duplicates,j.skipped,
   j.partial_reasons AS "partialReasons",j.error,j.created_at AS "createdAt",j.finished_at AS "finishedAt",
   j.diagnostics,j.refresh_requested AS "refreshRequested",j.strategy_version AS "strategyVersion",
+  j.snapshot_at AS "snapshotAt",counts.preliminary,
   CASE WHEN (SELECT count(*) FROM jsonb_each(j.provider_totals) AS scope WHERE scope.value <> 'null'::jsonb) =
     CASE WHEN j.criteria->>'mode' IN ('radius','polygon') THEN 1
          WHEN j.strategy_version=3 THEN jsonb_array_length(j.criteria->'communes') * ${activitySections.length}
@@ -30,9 +32,11 @@ const projection = `
   counts.establishments,counts.companies
 `;
 const joinCounts = `CROSS JOIN LATERAL (
-  SELECT count(*)::int establishments,count(DISTINCT e.siren)::int companies
+  SELECT count(*)::int establishments,count(DISTINCT e.siren)::int companies,coalesce(bool_or(r.provisional),false) preliminary
   FROM search_results r JOIN establishments e USING(siret) JOIN companies c USING(siren)
   WHERE r.job_id=j.id AND c.diffusion='O' AND e.diffusion='O' AND c.valid_until>now() AND e.valid_until>now()
+    AND NOT EXISTS (SELECT 1 FROM suppression_lists b WHERE b.organization_id=j.organization_id
+      AND b.siret=e.siret AND b.channel='ALL' AND b.fingerprint='' AND b.revoked_at IS NULL)
 ) counts`;
 
 export type SearchUsageEvent = 'SEARCH_STARTED' | 'ESTABLISHMENT_VIEWED' | 'EXPORT_GENERATED';
@@ -46,6 +50,7 @@ export class SearchJobs {
     private readonly database: DataSource,
     private readonly entitlements: Entitlements,
     private readonly consumption: Usage,
+    private readonly background: CommuneRefresh,
   ) {}
 
   async requireCriteria(org: string, criteria: SearchCriteria, tx?: EntityManager) {
@@ -117,6 +122,7 @@ export class SearchJobs {
         ],
       );
       await this.consumption.search(manager, org, user, job.id);
+      if (!refresh) await this.background.seed(manager, job.id, org, criteria);
       await manager.query(
         `INSERT INTO search_usage_events(organization_id,user_id,job_id,event)
         VALUES($1,$2,$3,'SEARCH_STARTED')`,

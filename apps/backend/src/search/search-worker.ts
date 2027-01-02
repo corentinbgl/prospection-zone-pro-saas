@@ -12,6 +12,7 @@ import type { PageInfo, ProviderPage } from './data-providers/normalize-business
 import { boundedInt, ProviderError } from './data-providers/provider-http.js';
 import { GeographyService } from './geography/geography.service.js';
 import { PublicDirectory, publiclyAvailable } from './public-directory.js';
+import { CommuneRefresh } from './commune-refresh.js';
 import { activitySections, coveringCircle, matchesCriteria } from './search-criteria.js';
 import {
   branchSignature,
@@ -22,6 +23,7 @@ import {
 } from './search-pagination.js';
 
 interface Lease extends PageCursor {
+  backgroundCommune: string | null;
   strategyVersion: number;
   id: string;
   criteria: SearchCriteria;
@@ -53,6 +55,7 @@ export class SearchWorker implements OnModuleInit, OnModuleDestroy {
     private readonly provider: BusinessProvider,
     private readonly directory: PublicDirectory,
     private readonly geography: GeographyService,
+    private readonly background: CommuneRefresh,
   ) {}
 
   onModuleInit(): void {
@@ -93,8 +96,10 @@ export class SearchWorker implements OnModuleInit, OnModuleDestroy {
     const [job] = await this.database.query<Lease[]>(
       `WITH candidate AS (
         SELECT j.id FROM search_jobs j WHERE j.status IN ('QUEUED','RUNNING','RATE_LIMITED')
+          AND (j.background_commune IS NULL OR j.background_commune=ANY($2::text[]))
           AND j.next_run_at<=now() AND (j.lease_until IS NULL OR j.lease_until<=now())
-        ORDER BY (SELECT max(x.served_at) FROM search_jobs x WHERE x.organization_id=j.organization_id) ASC NULLS FIRST,
+        ORDER BY (j.background_commune IS NOT NULL),
+          (SELECT max(x.served_at) FROM search_jobs x WHERE x.organization_id=j.organization_id) ASC NULLS FIRST,
           j.served_at ASC NULLS FIRST,j.created_at,j.id
         FOR UPDATE SKIP LOCKED LIMIT 1
       ), claimed AS (
@@ -103,9 +108,10 @@ export class SearchWorker implements OnModuleInit, OnModuleDestroy {
         RETURNING j.id,j.criteria,ST_AsGeoJSON(j.zone,9) AS zone,j.scope_index AS scope,
           j.next_page AS page,j.pages_fetched AS fetched,j.failures,j.partial_reasons AS reasons,j.lease_token AS token,
           j.branch_page AS branch,j.branch_signatures AS signatures,j.scope_pages AS "scopePages",
-          j.refresh_requested AS refresh,j.batch_steps AS "batchSteps",j.diagnostics,j.strategy_version AS "strategyVersion"
+          j.refresh_requested AS refresh,j.batch_steps AS "batchSteps",j.diagnostics,j.strategy_version AS "strategyVersion",
+          j.background_commune AS "backgroundCommune"
       ) SELECT * FROM claimed`,
-      [token],
+      [token, this.background.communes],
     );
     return job ?? null;
   }
@@ -142,6 +148,7 @@ export class SearchWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   private async processOne(): Promise<boolean> {
+    await this.background.schedule();
     if (Date.now() >= this.nextCleanup) {
       this.nextCleanup = Date.now() + 60000;
       await this.directory.sweep();
@@ -158,7 +165,7 @@ export class SearchWorker implements OnModuleInit, OnModuleDestroy {
       const fresh = cached ? null : await this.provider.fetchPage(url);
       if (fresh) {
         calls = fresh.calls;
-        calls += await this.geocode(job.criteria, fresh);
+        if (!job.backgroundCommune) calls += await this.geocode(job.criteria, fresh);
       }
       const info = fresh?.info ?? cached?.info;
       if (!info) throw new ProviderError('Page fournisseur absente.', calls);
@@ -292,7 +299,8 @@ export class SearchWorker implements OnModuleInit, OnModuleDestroy {
            WHERE j.id=$1 AND e.siret=ANY($2::text[]) ${within}
          ), inserted AS (
            INSERT INTO search_results(job_id,siret,distance_km)
-           SELECT $1,siret,distance FROM candidates ON CONFLICT(job_id,siret) DO NOTHING RETURNING siret
+           SELECT $1,siret,distance FROM candidates ON CONFLICT(job_id,siret)
+           DO UPDATE SET provisional=false WHERE search_results.provisional RETURNING siret
          )
          SELECT (SELECT count(*)::int FROM candidates) AS matches,(SELECT count(*)::int FROM inserted) AS added`,
         [job.id, eligible.map(({ establishment }) => establishment.siret)],
@@ -316,6 +324,11 @@ export class SearchWorker implements OnModuleInit, OnModuleDestroy {
       if (budgetReached) reasons.add(budgetReason);
       const finished = !more || budgetReached;
       const status = finished ? (reasons.size ? 'PARTIAL' : 'COMPLETED') : 'QUEUED';
+      if (status === 'COMPLETED') {
+        await manager.query('DELETE FROM search_results WHERE job_id=$1 AND provisional', [job.id]);
+        if (job.backgroundCommune)
+          await this.background.publish(manager, job.id, job.backgroundCommune);
+      }
       const remaining = !more
         ? reasons.size
           ? null

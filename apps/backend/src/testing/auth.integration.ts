@@ -23,6 +23,7 @@ import { DataSource } from 'typeorm';
 import ExcelJS from 'exceljs';
 import type { SearchCriteria, SearchJob, SearchPage } from '@prospection/shared';
 import { SearchWorker } from '../search/search-worker.js';
+import { CommuneRefresh } from '../search/commune-refresh.js';
 import { BusinessProvider } from '../search/data-providers/enterprises.provider.js';
 import { ProviderError } from '../search/data-providers/provider-http.js';
 import { GeographyService } from '../search/geography/geography.service.js';
@@ -911,6 +912,106 @@ describe('Recherche d’entreprises et restrictions de diffusion', () => {
     return (await (await client.send('/search/jobs/' + job.id)).json()) as SearchJob;
   }
 
+  it('actualise les deux communes une fois, partage les fiches et retire les changements de statut', async () => {
+    const { client, org } = await account('BUSINESS');
+    const other = await account('BUSINESS');
+    const refresh = app.get(CommuneRefresh);
+    const cities = ['84007', '13027'];
+    const input: SearchCriteria = { mode: 'communes', communes: cities, workforce: '0-19' };
+    const siren = (index: number) => '99007300' + index;
+    let updated = false;
+    const provider = jest
+      .spyOn(app.get(BusinessProvider), 'fetchPage')
+      .mockImplementation(async (url) => {
+        const commune = url.searchParams.get('code_commune');
+        const indices =
+          url.searchParams.get('section_activite_principale') !== 'F'
+            ? []
+            : commune === '84007'
+              ? updated
+                ? [1, 2, 3, 5]
+                : [1, 2, 3, 4]
+              : [6];
+        const results = indices.map((index) => {
+          const row = {
+            siret: siren(index) + '00001',
+            commune,
+            etat_administratif: 'A',
+            statut_diffusion_etablissement: 'O',
+            tranche_effectif_salarie: updated && index === 3 ? '12' : '01',
+          };
+          return {
+            siren: siren(index),
+            nom_raison_sociale: 'Commune ' + index,
+            activite_principale: '43.21A',
+            statut_diffusion: 'O',
+            etat_administratif: updated && index === 1 ? 'C' : 'A',
+            opposition_diffusion_commerciale: updated && index === 2,
+            matching_etablissements: [row],
+            siege: row,
+          };
+        });
+        return normalizeBusinessPage(
+          { results, total_results: results.length, total_pages: results.length ? 1 : 0 },
+          1,
+        );
+      });
+    const original = Date.now;
+    try {
+      refresh.communes.push(...cities);
+      await Promise.all([refresh.schedule(), refresh.schedule()]);
+      for (let i = 0; i < 42; i++) await worker.step();
+      expect(provider).toHaveBeenCalledTimes(42);
+      const first = await launch(client, input);
+      expect(first).toMatchObject({
+        status: 'COMPLETED',
+        establishments: 5,
+        apiCalls: 0,
+        preliminary: false,
+      });
+      expect(first.snapshotAt).toBeTruthy();
+      await database.query(
+        "INSERT INTO suppression_lists(organization_id,siret,channel,reason) VALUES ($1,$2,'ALL','Opposition de test')",
+        [org.id, siren(6) + '00001'],
+      );
+      expect((await page(client, first)).total).toBe(4);
+      expect((await launch(other.client, input)).establishments).toBe(5);
+      expect(provider).toHaveBeenCalledTimes(42);
+      await database.query(
+        "UPDATE search_jobs SET finished_at=now()-interval '13 hours' WHERE background_commune=ANY($1::text[])",
+        [cities],
+      );
+      jest.spyOn(Date, 'now').mockImplementation(() => original() + 120000);
+      updated = true;
+      for (let i = 0; i < 42; i++) await worker.step();
+      expect(provider).toHaveBeenCalledTimes(84);
+      const next = await launch(other.client, input);
+      expect(next).toMatchObject({ status: 'COMPLETED', establishments: 2, apiCalls: 0 });
+      expect((await page(other.client, next)).rows.map((row) => row.company.siren).sort()).toEqual([
+        siren(5),
+        siren(6),
+      ]);
+      expect((await page(client, first)).total).toBe(0);
+      expect((await client.send('/search/establishments/' + siren(2) + '00001')).status).toBe(404);
+      await database.query('UPDATE establishments SET valid_until=now() WHERE siren=$1', [
+        siren(5),
+      ]);
+      const partial = await launch(other.client, input);
+      expect(partial).toMatchObject({ status: 'QUEUED', establishments: 1, preliminary: true });
+      expect(
+        (await other.client.send('/search/jobs/' + partial.id + '/state/cancel', 'POST', {}))
+          .status,
+      ).toBe(201);
+    } finally {
+      jest.restoreAllMocks();
+      refresh.communes.splice(0);
+      await database.query('DELETE FROM search_jobs WHERE background_commune=ANY($1::text[])', [
+        cities,
+      ]);
+      await database.query("DELETE FROM companies WHERE siren LIKE '99007300%'");
+    }
+  });
+
   it('sert des pages progressives, réutilise le cache et filtre l’ancienneté dans PostgreSQL', async () => {
     const { client } = await account('BUSINESS');
     const first = await launch(client, criteria);
@@ -1087,6 +1188,7 @@ describe('Recherche d’entreprises et restrictions de diffusion', () => {
       app.get(BusinessProvider),
       app.get(PublicDirectory),
       app.get(GeographyService),
+      app.get(CommuneRefresh),
     );
     await restarted.step();
     expect(await state(client, job)).toMatchObject({
@@ -1108,6 +1210,7 @@ describe('Recherche d’entreprises et restrictions de diffusion', () => {
         app.get(BusinessProvider),
         app.get(PublicDirectory),
         app.get(GeographyService),
+        app.get(CommuneRefresh),
       );
       const partial = await launch(client, { mode: 'communes', communes: ['84003'] });
       await bounded.step();

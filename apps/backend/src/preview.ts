@@ -22,6 +22,7 @@ if (
 }
 process.env.APP_ORIGIN = origin;
 process.env.APP_PUBLIC_URL = origin;
+process.env.SEARCH_BACKGROUND_COMMUNES ??= '84007,13027';
 const app = await createApplication({ key });
 app.enableShutdownHooks();
 await app.listen(port, '0.0.0.0');

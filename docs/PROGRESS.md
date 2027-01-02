@@ -598,3 +598,35 @@ Sur la pile de test avec l’API officielle, une tâche a parcouru 1 627 pages p
 Le fichier de l’Annuaire contenait 33 973 SIRET. Après filtrage des tranches d’effectif, des statuts actifs et de la diffusion complète, 28 286 restaient. Les 16 846 SIRET exportés figurent tous dans cette référence. L’Annuaire ne fournit pas le champ d’opposition commerciale dans son CSV. La cause de chaque écart pour les 11 440 autres SIRET reste indéterminée.
 
 Le contrôle `npm run check` a réussi avec 27 tests unitaires et la compilation de production. Les 51 tests d’intégration et les deux parcours navigateur ciblés ont réussi. Les modifications sont locales.
+
+## Charge simultanée de la recherche · 28 décembre 2026
+
+Les mesures locales ont utilisé l’API NestJS, PostgreSQL de test, le moteur de recherche et des sessions authentifiées. Chaque client avait sa propre organisation Business. Le fournisseur simulé répondait en 100 ms et la file du projet conservait son débit initial de 3 requêtes par seconde, puis jusqu’à 5. Les clients vérifiaient l’état toutes les 1,5 seconde. Un compte supplémentaire consultait `/api/auth/me` pendant la charge.
+
+Chaque scénario a démarré sans page en cache pour les données fictives testées. Une ville comptait 21 pages et 420 établissements. Les six scénarios se sont terminés avec les résultats attendus. Une consultation interorganisation a été refusée avec HTTP 404 à chaque scénario.
+
+| Clients | Même ville, dernier résultat | Villes distinctes, dernier résultat | Appels fournisseur, même ville | Appels fournisseur, villes distinctes |
+| ------- | ---------------------------- | ----------------------------------- | ------------------------------ | ------------------------------------- |
+| 2       | 6,24 s                       | 9,24 s                              | 21                             | 42                                    |
+| 5       | 4,71 s                       | 21,76 s                             | 21                             | 105                                   |
+| 10      | 6,40 s                       | 43,55 s                             | 21                             | 210                                   |
+
+Le dernier client a obtenu sa première page en 3,15 secondes au maximum. Avec dix villes, 95 % des lectures du profil ont pris au plus 18 ms. La réutilisation de 189 pages sur les 210 traitées explique le gain pour dix clients sur la même ville. Le fournisseur et les données étaient simulés. Ces durées ne mesurent pas la capacité de Render ou de Neon.
+
+Sur le scénario de volume Avignon, les dix organisations ont chacune reçu 13 962 établissements fictifs en 1 394 pages. Deux secteurs dont la dernière page était pleine ont nécessité chacun une page supplémentaire vide. Le premier passage a révélé un écart dans le nombre de pages attendu par le script de mesure. Après correction, le dernier client a obtenu sa première page en 1,78 seconde et terminé en 5 min 16 s. Sur 13 940 lectures de pages, 1 391 ont sollicité le fournisseur simulé et 12 549 ont utilisé le cache, dont trois pages vides conservées du premier passage. Les 414 lectures de profil ont pris 17 ms au 95e centile et 119 ms au maximum. Les comptes et recherches fictifs ont été retirés de la base de test.
+
+## Actualisation locale d’Avignon et de Châteaurenard
+
+La migration `CommuneRefresh1798156800000` a été appliquée sur PostgreSQL de développement et sur la pile de test. Le moteur prépare les communes en arrière-plan, puis réutilise leurs fiches publiques valides. Une recherche de 0 à 19 salariés sans autre filtre sélectionne les établissements directement dans PostgreSQL. [Fonctionnement](SEARCH_ENGINE.md)
+
+Les tests ont repris les sessions Business, les réponses simulées en 100 ms et le suivi toutes les 1,5 seconde. La préparation des deux communes de 420 établissements a pris 12,82 s et 42 appels. Le tableau mesure le délai du lancement à la première page du dernier client ayant terminé, après préparation. Les autres villes partent sans cache.
+
+| Clients | Avignon seul | Villes différentes | Appels fournisseur pour les villes différentes |
+| ------- | ------------ | ------------------ | ---------------------------------------------- |
+| 2       | 182 ms       | 121 ms             | 0                                              |
+| 5       | 194 ms       | 14,04 s            | 63                                             |
+| 10      | 237 ms       | 34,37 s            | 168                                            |
+
+Sur les volumes simulés des deux communes, la préparation a pris 5 min 35 s pour 1 627 pages. Les dix organisations ont chacune obtenu 13 962 établissements à Avignon, en 2,03 s au maximum et sans appel externe après préparation. Les temps pour deux et cinq clients étaient de 0,90 s et 1,28 s. Le premier essai avant optimisation SQL avait pris 2,60 s pour dix clients. La recherche sur les deux communes a retourné 16 846 établissements. Le premier affichage pour dix clients a pris 0,25 s de plus qu’avant, mais la recherche complète est passée de 5 min 16 s à 2,03 s. Les mesures portent sur la pile locale.
+
+Les 27 tests unitaires, les 52 tests d’intégration et la compilation de production ont réussi. Les tests ont vérifié l’unicité des actualisations, l’isolation des organisations, la détection des nouvelles fiches, l’inactivité, les changements d’effectif, les oppositions et l’expiration. Le code est local.

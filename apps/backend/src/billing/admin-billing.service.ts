@@ -47,7 +47,7 @@ export class BillingAdmin {
     >(`
       SELECT coalesce(sum(api_calls),0)::int AS calls,count(*) FILTER(WHERE status='PARTIAL')::int AS partial,
         count(*) FILTER(WHERE status='FAILED')::int AS failed,count(*) FILTER(WHERE status='RATE_LIMITED')::int AS limited
-      FROM search_jobs WHERE created_at>=now()-interval '30 days'
+      FROM search_jobs WHERE organization_id IS NOT NULL AND created_at>=now()-interval '30 days'
     `);
     return {
       organizations,

@@ -108,6 +108,8 @@ export interface SearchJob {
   announcedCompanies: number | null;
   diagnostics: Partial<SearchDiagnostics>;
   refreshRequested: boolean;
+  snapshotAt?: string | null;
+  preliminary?: boolean;
   strategyVersion: number;
   resumable: boolean;
   error: string | null;

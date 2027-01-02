@@ -47,8 +47,13 @@ export class CompanyOfficerEntity {
 @Entity('search_jobs')
 export class SearchJobEntity {
   @PrimaryColumn({ type: 'uuid' }) declare id: string;
-  @Column({ name: 'organization_id', type: 'uuid' }) declare organizationId: string;
-  @Column({ name: 'user_id', type: 'uuid' }) declare userId: string;
+  @Column({ name: 'organization_id', type: 'uuid', nullable: true }) declare organizationId:
+    string | null;
+  @Column({ name: 'user_id', type: 'uuid', nullable: true }) declare userId: string | null;
+  @Column({ name: 'background_commune', type: 'varchar', length: 5, nullable: true })
+  declare backgroundCommune: string | null;
+  @Column({ name: 'snapshot_at', type: 'timestamptz', nullable: true })
+  declare snapshotAt: Date | null;
   @Column({ type: 'jsonb' }) declare criteria: SearchCriteria;
   @Column({ type: 'varchar', length: 16 }) declare status: SearchStatus;
   @Column({ name: 'created_at', type: 'timestamptz' }) declare createdAt: Date;
@@ -56,6 +61,7 @@ export class SearchJobEntity {
 
 @Entity('search_results')
 export class SearchResultEntity {
+  @Column({ type: 'boolean', default: false }) declare provisional: boolean;
   @PrimaryColumn({ name: 'job_id', type: 'uuid' }) declare jobId: string;
   @PrimaryColumn({ type: 'varchar', length: 14 }) declare siret: string;
   @Column({ name: 'distance_km', type: 'double precision', nullable: true }) declare distanceKm:

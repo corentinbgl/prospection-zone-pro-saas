@@ -18,6 +18,8 @@ Le fichier [render.yaml](../render.yaml) décrit un service web Render gratuit �
 
 Render fournit `PORT` et `RENDER_EXTERNAL_URL`. La seconde valeur sert d’origine HTTPS pour les cookies, les contrôles CSRF et les liens envoyés par email. Le service démarre avec `node apps/backend/dist/preview.js`. [Variables Render](https://render.com/docs/environment-variables)
 
+Le point d’entrée du pilote active les mises à jour d’Avignon et de Châteaurenard. Une valeur vide de `SEARCH_BACKGROUND_COMMUNES` permet de les désactiver. La migration `CommuneRefresh1798156800000` s’applique au démarrage. [Fonctionnement des recherches](SEARCH_ENGINE.md)
+
 ## Vérifier avant d’inviter les pilotes
 
 - Tester l’URL depuis une fenêtre privée. Le site et l’API demandent l’identifiant `pilote` et le code `PILOT_ACCESS_KEY`. Seul `GET /api/health` reste accessible sans ce code. La documentation Swagger est désactivée.

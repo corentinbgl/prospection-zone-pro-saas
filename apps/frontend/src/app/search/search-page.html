@@ -343,6 +343,16 @@
     <div>
       <h2>Avancement</h2>
       <p class="status" role="status">{{ statuses[current.status] }}</p>
+      @if (current.snapshotAt) {
+      <p class="description muted">
+        Dernière vérification des communes le {{ current.snapshotAt | date:'dd/MM/yyyy à HH:mm' }}.
+      </p>
+      } @else if (current.preliminary) {
+      <p class="description muted">
+        Fiches déjà vérifiées. {{ isRunning(current) ? 'Mise à jour en cours.' : 'Couverture à
+        confirmer.' }}
+      </p>
+      }
     </div>
     @if (activeOrg()?.activeOrganization?.role !== 'VIEWER') {
     <div class="actions">

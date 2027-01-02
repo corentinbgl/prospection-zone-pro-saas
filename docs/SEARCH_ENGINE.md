@@ -8,6 +8,16 @@ Une recherche par communes sans secteur ni code NAF parcourt les 21 sections d�
 
 Le filtre de l’établissement inclut les codes Sirene `NN` (non employeur), `00` (zéro salarié), `01`, `02`, `03` et `11`. L’effectif absent reste inconnu. Le fournisseur applique les sections à l’entreprise et le moteur vérifie l’effectif de chaque établissement après réception. Les sections ne couvrent pas les entreprises sans activité classée. Un secteur qui atteint le plafond de 10 000 unités légales ou des établissements associés tronqués peuvent encore produire une couverture partielle. [Définition des tranches Sirene](https://www.insee.fr/fr/statistiques/fichier/3711695/Description-liste-sirene-fr.pdf#page=83)
 
+## Actualisation en arrière-plan des communes pilotes
+
+En développement, le moteur planifie une recherche publique à Avignon (84007) et à Châteaurenard (13027) au démarrage puis toutes les 12 heures par défaut. La cadence est réduite si la durée de validité des fiches est plus courte. Le moteur vérifie les échéances chaque minute et réessaie après une heure en cas de couverture partielle ou d’échec. La file privilégie les recherches des utilisateurs. La contrainte d’unicité empêche deux actualisations concurrentes pour la même commune. Les tâches publiques ont leur propre curseur et ne consomment aucun quota client.
+
+La variable `SEARCH_BACKGROUND_COMMUNES` accepte les deux codes séparés par une virgule. Une valeur vide désactive le mécanisme. Le point d’entrée de préproduction active les deux communes par défaut. Les environnements de test et de production ordinaires exigent une activation explicite. La base locale doit avoir reçu la migration `CommuneRefresh1798156800000`. L’API doit fonctionner pour que les actualisations s’exécutent.
+
+Pour les recherches d’établissements ouverts et d’entreprises actives dans ces communes, le serveur applique les critères de chaque utilisateur aux fiches publiques encore valides. Une couverture complète et récente permet de répondre sans appel externe. L’interface indique la date de la plus ancienne vérification des communes demandées. En l’absence de couverture complète, les fiches connues sont provisoires et la recherche suit la pagination habituelle. Le bouton « Actualiser les données » demande une nouvelle lecture au fournisseur. Les droits, les oppositions propres à l’organisation, les quotas et l’historique s’appliquent à chaque recherche utilisateur.
+
+Un parcours complet rend indisponibles les fiches de la commune qui n’ont pas été revues depuis son démarrage. Une actualisation partielle ne suffit pas pour conclure à une disparition. Une opposition ou une restriction explicite entraîne le retrait dès détection. Les changements de statut ou d’effectif sont contrôlés sur les résultats par commune. Les données restent soumises aux limites des sources et à leur délai de publication.
+
 ## API
 
 Les opérations commencent par `/api/search` et utilisent la session opaque et l’organisation active. La politique de recherche distingue les droits de lecture, planification et export. Les rôles propriétaire, gestionnaire et commercial peuvent effectuer ces opérations. Le lecteur consulte l’historique, les résultats et le répertoire public. Les mutations requièrent aussi la CSRF.

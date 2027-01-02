@@ -3,6 +3,7 @@ import { BillingCoreModule } from '../billing/billing-core.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { BusinessProvider, EnterprisesProvider } from './data-providers/enterprises.provider.js';
 import { ProviderHttp } from './data-providers/provider-http.js';
+import { CommuneRefresh } from './commune-refresh.js';
 import { GeographyService } from './geography/geography.service.js';
 import { PublicDirectory } from './public-directory.js';
 import { SearchController } from './search.controller.js';
@@ -21,6 +22,7 @@ import { SearchWorker } from './search-worker.js';
     { provide: BusinessProvider, useClass: EnterprisesProvider },
     GeographyService,
     PublicDirectory,
+    CommuneRefresh,
     SearchJobs,
     SearchPolicy,
     SearchResults,

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
-import type { BusinessResult } from '@prospection/shared';
+import type { BusinessResult, SearchCriteria } from '@prospection/shared';
+import { matchesCriteria } from './search-criteria.js';
 import {
   BUSINESS_SOURCE,
   type PageInfo,
@@ -119,6 +120,31 @@ export class PublicDirectory {
       );
     }
     const ids = establishments.map(({ siret }) => siret);
+    if (ids.length) {
+      const previous = await manager.query<
+        (BusinessResult & { jobId: string; criteria: SearchCriteria })[]
+      >(
+        `SELECT j.id AS "jobId",j.criteria,c.profile AS company,e.profile AS establishment
+         FROM search_results r JOIN search_jobs j ON j.id=r.job_id
+         JOIN establishments e USING(siret) JOIN companies c USING(siren)
+         WHERE e.siret=ANY($1::text[]) AND j.criteria->>'mode'='communes'`,
+        [ids],
+      );
+      const noLongerMatching = previous.filter(
+        ({ criteria, company, establishment }) =>
+          !matchesCriteria(criteria, company, establishment),
+      );
+      if (noLongerMatching.length) {
+        await manager.query(
+          `DELETE FROM search_results r USING unnest($1::uuid[],$2::text[]) AS invalid(job_id,siret)
+           WHERE r.job_id=invalid.job_id AND r.siret=invalid.siret`,
+          [
+            noLongerMatching.map((row) => row.jobId),
+            noLongerMatching.map((row) => row.establishment.siret),
+          ],
+        );
+      }
+    }
     await manager.query(
       `INSERT INTO provider_cache(cache_key,sirets,page_info,expires_at)
        VALUES($1,$2,$3,now()+make_interval(mins=>$4))
